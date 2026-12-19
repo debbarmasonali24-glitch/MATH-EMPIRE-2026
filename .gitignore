@@ -121,3 +121,71 @@ memory/
 __pycache__/
 .pytest_cache/
 *.pyc
+
+# Secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+
+# Python
+**/.venv/
+**/venv/
+**/__pycache__/
+**/*.pyc
+.ruff_cache/
+.pytest_cache/
+
+# Node
+**/node_modules/
+**/build/
+**/dist/
+
+# Private and temporary data
+.emergent/
+memory/
+backup-before-router-fix/
+test_reports/
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+
+
+# Secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+
+# Python
+**/.venv/
+**/venv/
+**/__pycache__/
+**/*.pyc
+.ruff_cache/
+.pytest_cache/
+
+# Node
+**/node_modules/
+**/build/
+**/dist/
+
+# Private and temporary data
+.emergent/
+memory/
+backup-before-router-fix/
+test_reports/
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+
