@@ -1,0 +1,429 @@
+import { useEffect, useState, useCallback } from "react";
+import { Link } from "react-router-dom";
+import { User, Video, FileText, FolderOpen, ClipboardList, Trophy, MessageSquare, Bell, KeyRound, LogOut, Play, ShieldAlert, Send, Menu } from "lucide-react";
+import { toast } from "sonner";
+import { api, errMsg, fmtDate, privateUrl, ytThumb, ytId, fileUrl } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
+import { PageTitle, Panel, Empty, Loading, Badge, statusTone, inp, btn } from "../../components/dash/ui";
+import { NotificationList } from "../dash/NotificationsPage";
+import { PasswordForm } from "../ChangePassword";
+import MathText from "../../components/MathText";
+
+const TABS = [["profile", "My Profile", User], ["videos", "Classroom Videos", Video], ["papers", "Question Papers", FileText], ["materials", "Study Materials", FolderOpen],
+  ["tests", "Online Tests", ClipboardList], ["results", "Results", Trophy], ["messages", "Messages", MessageSquare], ["notifications", "Notifications", Bell], ["password", "Change Password", KeyRound]];
+
+const useGet = (url) => {
+  const [d, setD] = useState(null);
+  const load = useCallback(() => api.get(url).then((r) => setD(r.data)).catch(() => setD([])), [url]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  return [d, load];
+};
+
+function Profile() {
+  const [p] = useGet("/my/profile");
+  if (!p || Array.isArray(p)) return <Loading />;
+  const u = p.user;
+  const approval = (p.approval_status || u.approval_status || "APPROVED").toUpperCase();
+  const remarks = p.approval_remarks || u.approval_remarks || p.application?.remarks || "";
+  const rows = [
+    ["Student ID", u.student_id],
+    ["Approval Status", approval],
+    ["Name", u.name],
+    ["Email", u.email],
+    ["Phone", u.phone],
+    ["Enrolled course", p.course?.title || "Not assigned"],
+    ["Class group", p.course ? `${p.course.title} group · ${p.group_size} students` : "—"],
+    ["Class", u.class_level],
+    ["School", u.school],
+    ["Parent", `${u.parent_name || "—"} ${u.parent_phone ? `· ${u.parent_phone}` : ""}`],
+  ];
+  return (
+    <div className="space-y-6">
+      {approval === "PENDING" && (
+        <div className="p-5 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-200" data-testid="student-pending-banner">
+          <p className="font-semibold text-base">Your application is under review. Please wait for administrator approval.</p>
+          <p className="text-xs text-amber-100/80 mt-1">Before approval, academic resources (study materials, question papers, classroom videos, tests, and results) are restricted.</p>
+        </div>
+      )}
+      {approval === "REJECTED" && (
+        <div className="p-5 rounded-md border border-red-500/40 bg-red-500/10 text-red-200" data-testid="student-rejected-banner">
+          <p className="font-semibold text-base">Application Rejected</p>
+          <p className="text-sm mt-1">{remarks || "Your application was not approved at this time. Please contact the institute for further information."}</p>
+        </div>
+      )}
+      <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6">
+        <Panel className="p-6"><p className="font-display text-2xl mb-4">Student profile</p>
+          {rows.map(([l, v]) => <p key={l} className="py-2 border-b border-[#2a3558]/60 text-sm flex justify-between gap-4"><span className="text-[#9AA3B8]">{l}</span><span data-testid={`profile-${l.toLowerCase().replace(/\s/g, "-")}`}>{v || "—"}</span></p>)}</Panel>
+        <div className="space-y-6">
+          <Panel className="p-6"><p className="font-display text-2xl mb-3">Teachers</p>
+            <p className="text-sm">Dr. Subrata Saha <span className="text-[#9AA3B8]">· Founder & Mathematics</span></p>
+            {p.teachers.map((t) => <p key={t.support_alias + t.name} className="text-sm mt-1">{t.name} <span className="font-mono-me text-xs text-[#9AA3B8]">{t.support_alias}</span></p>)}</Panel>
+          {p.application && <Panel className="p-6"><p className="font-display text-2xl mb-3">Admission information</p>
+            <p className="text-sm">Application <span className="font-mono-me text-[#D4AF37]">{p.application.application_id}</span> · <Badge tone={statusTone(p.application.status)}>{p.application.status}</Badge></p>
+            <p className="text-xs text-[#9AA3B8] mt-2">Course: {p.application.course_title || p.course?.title || "—"}</p>
+            <p className="text-xs text-[#9AA3B8] mt-1">Submitted {fmtDate(p.application.created_at)}{p.application.decided_at && ` · decided ${fmtDate(p.application.decided_at)}`}</p>
+            {remarks && <p className="text-xs text-[#E8E6DA] mt-2">Remarks: {remarks}</p>}</Panel>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Videos() {
+  const [v] = useGet("/content/videos");
+  const [play, setPlay] = useState(null);
+  if (!v) return <Loading />;
+  if (!v.length) return <Empty text="No videos for your course yet." />;
+  return (
+    <>
+      {play && <div className="mb-6 aspect-video">{ytThumb(play.youtube_url) ? <iframe className="w-full h-full" title={play.title} src={`https://www.youtube.com/embed/${ytId(play.youtube_url)}`} allowFullScreen /> : <video className="w-full h-full" src={fileUrl(play.video_file)} controls />}</div>}
+      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">{v.map((x) => (
+        <button key={x.id} onClick={() => setPlay(x)} className="text-left bg-[#1C2541] border border-[#2a3558] rounded-md overflow-hidden hover:border-[#D4AF37]/50" data-testid={`student-video-${x.id}`}>
+          <div className="aspect-video bg-black relative">{(ytThumb(x.youtube_url) || x.thumbnail) && <img src={fileUrl(x.thumbnail) || ytThumb(x.youtube_url)} alt="" className="w-full h-full object-cover" />}<Play className="absolute bottom-3 right-3 text-white" /></div>
+          <div className="p-4"><p className="text-sm text-[#FFFFF0]">{x.title}</p><p className="text-xs text-[#9AA3B8] mt-1 line-clamp-2">{x.description}</p></div>
+        </button>))}</div>
+    </>
+  );
+}
+
+function Files({ kind }) {
+  const [items] = useGet(`/content/${kind}`);
+  if (!items) return <Loading />;
+  if (!items.length) return <Empty text="Nothing shared with your course yet." />;
+  return <Panel>{items.map((x) => (
+    <div key={x.id} className="flex flex-wrap justify-between gap-3 p-4 border-b border-[#2a3558]/60">
+      <div><p className="text-sm text-[#FFFFF0]">{x.title}</p><p className="text-xs text-[#9AA3B8]">{[x.subject, x.class_level, x.year].filter(Boolean).join(" · ")} {x.description}</p></div>
+      <div className="flex gap-2">{x.file && <a className={btn} href={privateUrl(x.file)} target="_blank" rel="noreferrer" data-testid={`open-file-${x.id}`}>Open</a>}{x.link && <a className={btn} href={x.link} target="_blank" rel="noreferrer">Open link</a>}</div>
+    </div>))}</Panel>;
+}
+
+function Tests() {
+  const [tests] = useGet("/tests");
+  if (!tests) return <Loading />;
+  if (!tests.length) return <Empty text="No tests published for your course." />;
+  return <div className="grid md:grid-cols-2 gap-4">{tests.map((t) => {
+    const s = t.my_submission;
+    const canStart = !s || ["in_progress", "restored"].includes(s.status);
+    return (
+      <Panel key={t.id} className="p-5" data-testid={`student-test-${t.id}`}>
+        <p className="font-display text-2xl">{t.title}</p>
+        <p className="text-xs text-[#9AA3B8] mt-1">{t.duration_min} min · {t.total_marks} marks {t.start_at && `· opens ${fmtDate(t.start_at)}`} {t.end_at && `· closes ${fmtDate(t.end_at)}`}</p>
+        {s && <p className="mt-3"><Badge tone={statusTone(s.status)}>{s.status.replace("_", " ")}</Badge> {s.score != null && <span className="text-sm ml-2">{s.score} / {s.total}</span>}</p>}
+        {s?.status === "cancelled" && <p className="text-xs text-red-300 mt-2">Cancelled: {s.cancel_reason}. Waiting for teacher to restore.</p>}
+        {canStart && <Link to={`/student/exam/${t.id}`} className={`${btn} mt-4`} data-testid={`start-test-${t.id}`}>{s?.status === "restored" ? "Retake (restored)" : s ? "Resume" : "Start test"}</Link>}
+      </Panel>
+    );
+  })}</div>;
+}
+
+
+function Results() {
+  const [r] = useGet("/my/results");
+  const [expanded, setExpanded] = useState({});
+
+  if (!r) return <Loading />;
+  if (!r.length) return <Empty text="No published results yet." />;
+  const totalTests = r.length;
+
+const percentages = r.map((s) =>
+  Number(s.percentage ?? (
+    Number(s.total) > 0
+      ? (Number(s.score || 0) / Number(s.total)) * 100
+      : 0
+  ))
+);
+
+const averagePercentage = Math.round(
+  percentages.reduce((sum, value) => sum + value, 0) / totalTests
+);
+
+const highestPercentage = Math.round(Math.max(...percentages));
+
+const totalObtained = r.reduce(
+  (sum, s) => sum + Number(s.score || 0), 0
+);
+
+const totalMaximum = r.reduce(
+  (sum, s) => sum + Number(s.total || 0), 0
+);
+
+  const formatAnswer = (answer, type, options = []) => {
+    if (answer === null || answer === undefined || answer === "") {
+      return "Not answered";
+    }
+
+    if (type === "multipleCorrect" || type === "mcq" || type === "singleCorrect") {
+      const indexes = Array.isArray(answer) ? answer : [answer];
+
+      return indexes.map((index) => {
+        const n = Number(index);
+        return Number.isInteger(n) && options[n] !== undefined
+          ? `${String.fromCharCode(65 + n)}. ${options[n]}`
+          : String(index);
+      }).join(", ");
+    }
+
+    if (Array.isArray(answer)) return answer.join(", ");
+    return String(answer);
+  };
+
+  const statusStyle = (status) => {
+    if (status === "correct") return "text-green-400";
+    if (status === "partial") return "text-yellow-400";
+    if (status === "incorrect") return "text-red-400";
+    return "text-[#9AA3B8]";
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Panel className="p-4">
+          <p className="text-xs text-[#9AA3B8]">Tests Published</p>
+          <p className="text-2xl font-bold text-[#FFFFF0] mt-1">{totalTests}</p>
+        </Panel>
+        <Panel className="p-4">
+          <p className="text-xs text-[#9AA3B8]">Total Marks</p>
+          <p className="text-2xl font-bold text-[#D4AF37] mt-1">{totalObtained} / {totalMaximum}</p>
+        </Panel>
+        <Panel className="p-4">
+          <p className="text-xs text-[#9AA3B8]">Average Score</p>
+          <p className="text-2xl font-bold text-[#FFFFF0] mt-1">{averagePercentage}%</p>
+        </Panel>
+        <Panel className="p-4">
+          <p className="text-xs text-[#9AA3B8]">Highest Score</p>
+          <p className="text-2xl font-bold text-emerald-400 mt-1">{highestPercentage}%</p>
+        </Panel>
+      </div>
+      {r.map((s) => {
+        const questions = s.review || s.questions || [];
+        const isOpen = !!expanded[s.id];
+        const percentage = s.percentage ??
+          (Number(s.total) > 0
+            ? Math.round((Number(s.score || 0) / Number(s.total)) * 100)
+            : 0);
+
+        return (
+          <Panel key={s.id} className="overflow-hidden">
+            <div className="p-5">
+              <div className="flex flex-wrap justify-between items-center gap-3">
+                <div>
+                  <h3 className="font-display text-xl text-[#FFFFF0]">
+                    {s.test_title}
+                  </h3>
+                  <p className="text-xs text-[#9AA3B8] mt-1">
+                    Published examination result
+                  </p>
+                </div>
+
+                <Badge tone={statusTone(s.status)}>
+                  {s.status?.replace("_", " ") || "Graded"}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-5">
+                <div className="bg-[#0B132B] rounded-md p-3">
+                  <p className="text-xs text-[#9AA3B8]">Marks obtained</p>
+                  <p className="text-xl font-bold text-[#D4AF37]">
+                    {s.score ?? "—"} / {s.total}
+                  </p>
+                </div>
+
+                <div className="bg-[#0B132B] rounded-md p-3">
+                  <p className="text-xs text-[#9AA3B8]">Percentage</p>
+                  <p className="text-xl font-bold text-white">
+                    {percentage}%
+                  </p>
+                </div>
+
+                <div className="bg-[#0B132B] rounded-md p-3 col-span-2 sm:col-span-1">
+                  <p className="text-xs text-[#9AA3B8]">Questions</p>
+                  <p className="text-xl font-bold text-white">
+                    {questions.length}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setExpanded((old) => ({ ...old, [s.id]: !old[s.id] }))
+                }
+                className="mt-5 w-full text-sm text-[#D4AF37] border border-[#D4AF37]/40 rounded-md p-3 hover:bg-[#D4AF37]/10"
+              >
+                {isOpen ? "Hide question-wise review ▲" : "View question-wise review ▼"}
+              </button>
+            </div>
+
+            {isOpen && (
+              <div className="border-t border-[#2a3558] p-4 space-y-4">
+                {!questions.length ? (
+                  <Empty text="Question-wise review is not available." />
+                ) : (
+                  questions.map((q, index) => (
+                    <div
+                      key={q.question_id || index}
+                      className="bg-[#0B132B] border border-[#2a3558] rounded-md p-4"
+                    >
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <p className="text-sm font-semibold">
+                          Question {index + 1}
+                        </p>
+                        <span className={`text-xs font-semibold uppercase ${statusStyle(q.status)}`}>
+                          {q.status || "Reviewed"}
+                        </span>
+                      </div>
+
+                      <div className="text-sm mt-3 text-white whitespace-pre-wrap">
+                        <MathText text={q.question} />
+                      </div>
+
+                      {Array.isArray(q.options) && q.options.length > 0 && (
+                        <div className="mt-3 space-y-2">
+                          {q.options.map((option, i) => (
+                            <p
+                              key={i}
+                              className="text-xs text-[#9AA3B8] bg-[#1C2541] p-2 rounded"
+                            >
+                              {String.fromCharCode(65 + i)}. <MathText text={option} />
+                            </p>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="mt-4 space-y-3 text-sm">
+                        <div>
+                          <p className="text-xs text-[#9AA3B8] mb-1">
+                            Your answer
+                          </p>
+                          <p className="text-white whitespace-pre-wrap">
+                            {formatAnswer(q.student_answer, q.type, q.options)}
+                          </p>
+                        </div>
+
+                        <div>
+                          <p className="text-xs text-[#9AA3B8] mb-1">
+                            Correct answer
+                          </p>
+                          <p className="text-green-400 whitespace-pre-wrap">
+                            {formatAnswer(q.correct_answer, q.type, q.options)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 pt-3 border-t border-[#2a3558] flex justify-between text-sm">
+                        <span className="text-[#9AA3B8]">
+                          Marks awarded
+                        </span>
+                        <b className="text-[#D4AF37]">
+                          {q.awarded_marks ?? 0} / {q.marks ?? 0}
+                        </b>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </Panel>
+        );
+      })}
+    </div>
+  );
+}
+
+
+function Messages() {
+  const [m, load] = useGet("/messages");
+  const [body, setBody] = useState("");
+  const send = async () => {
+    if (!body.trim()) return;
+    try { await api.post("/messages", { to_type: "staff", body }); toast.success("Sent to institute staff"); setBody(""); load(); } catch (e) { toast.error(errMsg(e)); }
+  };
+  return (
+    <div className="space-y-4">
+      <Panel className="p-4 flex gap-2"><input className={inp} placeholder="Ask your teacher or the institute…" value={body} onChange={(e) => setBody(e.target.value)} data-testid="student-msg-input" />
+        <button className={btn} onClick={send} data-testid="student-msg-send"><Send size={14} /> Send</button></Panel>
+      <Panel className="p-4">{!m ? <Loading /> : !m.length ? <Empty text="No messages yet." /> : m.map((x) => (
+        <div key={x.id} className="py-3 border-b border-[#2a3558]/60" data-testid={`student-message-${x.id}`}>
+          <p className="text-sm"><b>{x.from_name}</b> <span className="font-mono-me text-xs text-[#9AA3B8]">{x.from_alias}</span> → {x.to_name} <span className="text-xs text-[#9AA3B8]">· {fmtDate(x.created_at)}</span></p>
+          {x.subject && <p className="text-sm text-[#D4AF37]">{x.subject}</p>}
+          <p className="text-sm whitespace-pre-wrap mt-1">{x.body}</p>
+          {x.attachment_url && <a href={privateUrl(x.attachment_url)} target="_blank" rel="noreferrer" className="text-xs text-[#D4AF37] underline">Attachment</a>}
+        </div>))}</Panel>
+    </div>
+  );
+}
+
+function WarningPopup() {
+  const [warn, setWarn] = useState(null);
+  useEffect(() => {
+    api.get("/notifications?unread=true").then((r) => setWarn(r.data.items.find((n) => ["exam_warning", "exam_restored"].includes(n.type)) || null)).catch(() => {});
+  }, []);
+  if (!warn) return null;
+  const bad = warn.type === "exam_warning";
+  return (
+    <div className={`fixed inset-0 z-[100] flex items-center justify-center p-6 ${bad ? "bg-[#2a0606]/95" : "bg-[#0B132B]/95"}`} role="alertdialog" data-testid="student-warning-popup">
+      <div className={`max-w-lg text-center p-8 rounded-md border-2 ${bad ? "border-red-500 bg-[#1a0b0b]" : "border-[#D4AF37] bg-[#1C2541]"}`}>
+        <ShieldAlert size={60} className={`mx-auto ${bad ? "text-red-500" : "text-[#D4AF37]"}`} />
+        <h2 className="font-display text-4xl text-white mt-4">{warn.title}</h2>
+        <p className="mt-4 text-sm">{warn.body}</p>
+        <button className="me-btn mt-8" onClick={async () => { await api.post("/notifications/read", { ids: [warn.id] }); setWarn(null); }} data-testid="student-warning-ack">I understand</button>
+      </div>
+    </div>
+  );
+}
+
+export default function StudentPanel() {
+  const { user, logout } = useAuth();
+  const approval = (user.approval_status || "APPROVED").toUpperCase();
+  const isApproved = approval === "APPROVED";
+  const [tab, setTab] = useState("profile");
+  const [open, setOpen] = useState(false);
+  const [notes, loadNotes] = useGet("/notifications");
+  const visibleTabs = isApproved
+    ? TABS
+    : TABS.filter(([k]) => k === "profile" || k === "password" || k === "notifications");
+  const lockedView = (
+    <Panel className="p-8 text-center space-y-3" data-testid="student-restricted-notice">
+      <ShieldAlert size={42} className="mx-auto text-amber-400" />
+      <p className="font-display text-2xl text-[#FFFFF0]">
+        {approval === "REJECTED" ? "Application Rejected" : "Your application is under review"}
+      </p>
+      <p className="text-sm text-[#9AA3B8] max-w-md mx-auto">
+        {approval === "REJECTED"
+          ? user.approval_remarks || "Your application was not approved. Please contact the institute."
+          : "Your application is under review. Please wait for administrator approval to unlock study materials, videos, tests, and results."}
+      </p>
+    </Panel>
+  );
+  const views = {
+    profile: <Profile />,
+    videos: isApproved ? <Videos /> : lockedView,
+    papers: isApproved ? <Files kind="questionPapers" /> : lockedView,
+    materials: isApproved ? <Files kind="materials" /> : lockedView,
+    tests: isApproved ? <Tests /> : lockedView,
+    results: isApproved ? <Results /> : lockedView,
+    messages: isApproved ? <Messages /> : lockedView,
+    notifications: <Panel className="p-5"><NotificationList items={notes?.items ?? null} reload={loadNotes} /></Panel>,
+    password: <Panel className="p-6"><PasswordForm /></Panel>,
+  };
+  return (
+    <div className="min-h-screen flex bg-[#0B132B] text-[#E8E6DA]">
+      <aside className={`${open ? "fixed inset-y-0 left-0 z-50" : "hidden"} lg:static lg:block w-64 bg-[#1C2541] border-r border-[#2a3558]`}>
+        <div className="p-5 border-b border-[#2a3558] flex items-center gap-3"><img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-10 h-10" />
+          <span><span className="block font-display text-lg tracking-widest">MATH EMPIRE</span><span className="block text-[10px] uppercase tracking-[0.2em] text-[#D4AF37]" data-testid="panel-name">Student Panel</span></span></div>
+        <nav className="p-3 space-y-1">{visibleTabs.map(([k, l, Icon]) => (
+          <button key={k} onClick={() => { setTab(k); setOpen(false); }} className={`w-full flex items-center gap-3 px-3 py-2 rounded-sm text-sm ${tab === k ? "bg-[#D4AF37]/15 text-[#D4AF37]" : "hover:bg-white/5"}`} data-testid={`student-tab-${k}`}>
+            <Icon size={16} /> {l}{k === "notifications" && notes?.unread > 0 && <span className="ml-auto text-[10px] bg-[#D4AF37] text-[#0B132B] rounded-full px-1.5">{notes.unread}</span>}</button>))}
+          <button onClick={logout} className="w-full flex items-center gap-3 px-3 py-2 text-sm text-[#9AA3B8] hover:text-red-300" data-testid="logout-btn"><LogOut size={16} /> Sign out</button></nav>
+      </aside>
+      <main className="flex-1 p-5 lg:p-8 min-w-0">
+        <button className="lg:hidden mb-4" onClick={() => setOpen(true)} aria-label="Open menu"><Menu /></button>
+        <PageTitle title={(TABS.find((t) => t[0] === tab) || TABS[0])[1]} sub={`${user.name} · ${user.student_id} · ${approval}`} />
+        {views[tab] || views.profile}
+      </main>
+      <WarningPopup />
+    </div>
+  );
+}

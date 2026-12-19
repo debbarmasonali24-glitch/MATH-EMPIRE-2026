@@ -1,0 +1,103 @@
+@import url("https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600&family=Cormorant+Garamond:wght@400;500;600;700&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap");
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --me-navy: #0A0E0D;
+  --me-charcoal: #141B18;
+  --me-ivory: #FFFFF0;
+  --me-gold: #D4AF37;
+  --me-text: #E8E6DA;
+  --me-muted: #9AA3B8;
+  --me-heading-font: "Cinzel", serif;
+  --me-body-font: "Plus Jakarta Sans", sans-serif;
+  --me-btn-radius: 999px;
+  --me-card-radius: 6px;
+  --me-btn-hover: #E6C65A;
+}
+
+body {
+  margin: 0;
+  font-family: var(--me-body-font);
+  background: #0B132B;
+  color: #E8E6DA;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection { background: #D4AF37; color: #0B132B; }
+
+.font-display { font-family: var(--me-heading-font); }
+.font-mono-me { font-family: "IBM Plex Mono", monospace; }
+
+.me-math-bg {
+  background-image:
+    linear-gradient(rgba(212, 175, 55, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212, 175, 55, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.me-hero-glow {
+  background:
+    radial-gradient(ellipse 55% 70% at 0% 60%, rgba(34, 90, 60, 0.35), transparent 70%),
+    radial-gradient(ellipse 40% 50% at 100% 20%, rgba(212, 175, 55, 0.06), transparent 70%);
+}
+.me-noise::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.me-btn {
+  display: inline-flex; align-items: center; gap: .5rem; padding: .8rem 1.6rem; font-weight: 500;
+  border-radius: var(--me-btn-radius); transition: transform .25s ease, background-color .25s ease, box-shadow .25s ease, color .25s ease;
+  background: var(--me-gold); color: var(--me-navy); font-size: .95rem;
+}
+.me-btn:hover { transform: translateY(-2px); background: var(--me-btn-hover); box-shadow: 0 10px 30px -12px rgba(212,175,55,.6); }
+.me-btn-ghost { background: transparent; color: var(--me-gold); border: 1px solid color-mix(in srgb, var(--me-gold) 55%, transparent); }
+.me-btn-ghost:hover { background: color-mix(in srgb, var(--me-gold) 12%, transparent); color: var(--me-ivory); }
+
+.me-card {
+  border-radius: var(--me-card-radius); border: 1px solid rgba(212, 175, 55, 0.18);
+  background: color-mix(in srgb, var(--me-charcoal) 70%, transparent);
+  transition: transform .3s ease, border-color .3s ease, box-shadow .3s ease;
+}
+.me-card:hover { transform: translateY(-3px); border-color: rgba(212, 175, 55, 0.45); box-shadow: 0 20px 40px -24px rgba(0,0,0,.8); }
+
+@keyframes me-float { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-14px) rotate(4deg); } }
+.me-float { animation: me-float 9s ease-in-out infinite; }
+@keyframes me-fade-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.me-fade-up { animation: me-fade-up .8s ease both; }
+
+.dash-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.dash-scroll::-webkit-scrollbar-thumb { background: #2a3558; border-radius: 8px; }
+
+@layer base {
+  :root {
+    --background: 228 59% 11%;
+    --foreground: 50 25% 88%;
+    --card: 225 40% 18%;
+    --card-foreground: 50 25% 88%;
+    --popover: 225 40% 16%;
+    --popover-foreground: 50 25% 88%;
+    --primary: 46 65% 52%;
+    --primary-foreground: 228 59% 11%;
+    --secondary: 225 35% 22%;
+    --secondary-foreground: 50 25% 88%;
+    --muted: 225 30% 20%;
+    --muted-foreground: 222 15% 66%;
+    --accent: 225 35% 24%;
+    --accent-foreground: 50 25% 92%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 225 28% 26%;
+    --input: 225 28% 28%;
+    --ring: 46 65% 52%;
+    --radius: 0.4rem;
+  }
+}
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground; }
+}
+
+[data-debug-wrapper="true"] { display: contents !important; }

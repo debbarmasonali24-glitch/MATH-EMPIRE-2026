@@ -1,0 +1,95 @@
+import { useState } from "react";
+import { Loader2, Trash2, Upload, FileText } from "lucide-react";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../components/ui/alert-dialog";
+import { uploadFile, errMsg, fileUrl } from "../../lib/api";
+
+export const inp = "w-full bg-[#f8fafc] border border-[#dbe3ec] focus:border-[#2563eb] outline-none px-3 py-2 rounded-sm text-sm text-[#0f172a]";
+export const btn = "inline-flex items-center gap-2 px-4 py-2 rounded-sm text-sm font-medium bg-[#2563eb] text-white hover:bg-[#1d4ed8] transition-colors disabled:opacity-50";
+export const btnGhost = "inline-flex items-center gap-2 px-3 py-2 rounded-sm text-sm border border-[#dbe3ec] hover:border-[#2563eb] hover:text-[#2563eb] transition-colors";
+export const btnDanger = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium bg-red-600/15 text-red-300 border border-red-500/30 hover:bg-red-600 hover:text-white transition-colors";
+
+export function PageTitle({ title, sub, children }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+      <div>
+        <h1 className="font-display text-4xl text-[#0f172a]" data-testid="page-title">{title}</h1>
+        {sub && <p className="text-sm text-[#64748b] mt-1">{sub}</p>}
+      </div>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+}
+
+export const Panel = ({ children, className = "", ...rest }) => <div {...rest} className={`bg-white border border-[#dbe3ec] rounded-md ${className}`}>{children}</div>;
+export const Empty = ({ text, testid }) => <p className="text-center text-[#64748b] py-14 text-sm" data-testid={testid || "empty-state"}>{text}</p>;
+export const Loading = () => <div className="flex justify-center py-14" data-testid="loading-state"><Loader2 className="animate-spin text-[#2563eb]" /></div>;
+
+export function Modal({ open, onClose, title, children, wide }) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className={`bg-white border-[#dbe3ec] text-[#334155] max-h-[90vh] overflow-y-auto dash-scroll ${wide ? "max-w-4xl" : "max-w-xl"}`}>
+        <DialogHeader><DialogTitle className="font-display text-2xl text-[#0f172a]">{title}</DialogTitle></DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function DeleteButton({ onConfirm, label = "Delete", what = "this item", testid }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try { await onConfirm(); toast.success("Deleted"); setOpen(false); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <button className={btnDanger} onClick={() => setOpen(true)} data-testid={testid || "delete-btn"}><Trash2 size={13} /> {label}</button>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent className="bg-white border-[#dbe3ec] text-[#334155]">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {what}?</AlertDialogTitle>
+            <AlertDialogDescription className="text-[#64748b]">This action cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="bg-transparent border-[#dbe3ec]" data-testid="confirm-cancel-btn">Cancel</AlertDialogCancel>
+            <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={(e) => { e.preventDefault(); go(); }} disabled={busy} data-testid="confirm-delete-btn">
+              {busy ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+export function FileInput({ value, onChange, accept = "image/*", isPrivate = false, testid }) {
+  const [busy, setBusy] = useState(false);
+  const pick = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setBusy(true);
+    try { const d = await uploadFile(f, { isPrivate }); onChange(d.url); toast.success("Uploaded"); } catch (er) { toast.error(errMsg(er)); } finally { setBusy(false); e.target.value = ""; }
+  };
+  const isImg = value && !/pdf|mp4|webm/i.test(accept) ;
+  return (
+    <div className="flex items-center gap-3">
+      {value && isImg && !isPrivate && <img src={fileUrl(value)} alt="" className="w-14 h-14 object-cover rounded-sm border border-[#dbe3ec]" />}
+      {value && (!isImg || isPrivate) && <span className="text-xs flex items-center gap-1 text-[#64748b]"><FileText size={13} /> attached</span>}
+      <label className={`${btnGhost} cursor-pointer`} data-testid={testid}>
+        {busy ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} {value ? "Replace" : "Upload"}
+        <input type="file" accept={accept} className="hidden" onChange={pick} />
+      </label>
+      {value && <button type="button" className="text-xs text-[#64748b] hover:text-red-300" onClick={() => onChange("")}>Remove</button>}
+    </div>
+  );
+}
+
+export function Badge({ children, tone = "gold" }) {
+  const tones = { gold: "bg-[#2563eb]/15 text-[#2563eb]", green: "bg-emerald-500/15 text-emerald-300", red: "bg-red-500/15 text-red-300", gray: "bg-white/5 text-[#64748b]", blue: "bg-sky-500/15 text-sky-300" };
+  return <span className={`inline-block text-[11px] px-2 py-0.5 rounded-sm ${tones[tone]}`}>{children}</span>;
+}
+
+export const statusTone = (s) => ({ "Pending Review": "gold", Approved: "green", Rejected: "red", cancelled: "red", graded: "green", pending_review: "gold", in_progress: "blue", restored: "blue", submitted: "green" }[s] || "gray");

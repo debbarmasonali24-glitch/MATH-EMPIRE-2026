@@ -1,0 +1,84 @@
+{
+  "theme_strategy": {
+    "mode": "dark",
+    "description": "Premium Dark Academic. Predominantly Dark Navy & Charcoal with Ivory for dense data/reading areas. Accented with Elegant Gold. Use math-inspired visuals and professional typography. Avoid generic SaaS templates."
+  },
+  "colors": {
+    "dark_navy": "#0B132B",
+    "charcoal": "#1C2541",
+    "ivory": "#FFFFF0",
+    "gold": "#D4AF37",
+    "pure_white": "#FFFFFF"
+  },
+  "typography": {
+    "headings": {
+      "font_family": "Cormorant Garamond, serif",
+      "weights": ["400", "600", "700"],
+      "usage": "Use for marketing heroes, main section titles, achiever names, and dashboard major headers."
+    },
+    "body": {
+      "font_family": "IBM Plex Sans, sans-serif",
+      "weights": ["300", "400", "500", "600"],
+      "usage": "Use for all data tables, ERP modules, text inputs, admission forms, and reading paragraphs."
+    }
+  },
+  "layout_and_spacing": {
+    "marketing_pages": "Generous spacing (p-12 to p-24). Asymmetric bento grids for achievements, gallery, and course listings. Mobile-first responsive.",
+    "erp_dashboards": "High-density professional layouts (gap-4, p-6). Distinct sidebar for Admin, Management, Teacher, Student, and Advanced Admin. Flat cards with subtle 1px borders.",
+    "exam_screen": "Distraction-free full-screen layout. Prominent timer. Strict tab-switch/cheating alert handling."
+  },
+  "components": {
+    "cards": "Premium academic feel. Dark navy background with 1px border of gold/20. No heavy gloss. Subtle shadow on hover.",
+    "exam_violation_modal": "FULL SCREEN POP UP. Use destructive styling ONLY for these critical alerts. Must completely obscure test content when active. Cannot be bypassed easily.",
+    "website_builder": "Advanced Admin module: Sidebar property panel on right, section list on left, live preview center canvas with device toggle (desktop/mobile).",
+    "buttons": "Gold background with Navy text (Primary) or Navy background with Gold text (Secondary). Pill-shaped or rounded-sm. Hover: subtle lift.",
+    "admission_form": "Multi-step stepper layout. Clear progress indicators. Use Shadcn forms heavily customized to fit the Gold/Navy premium theme."
+  },
+  "surfaces_and_textures": {
+    "header": "Public site: Crystal Glass overlay (`backdrop-blur-xl bg-[#0B132B]/90`). Dashboards: Solid Charcoal `bg-[#1C2541]`.",
+    "background_texture": "Use math abstract geometry or subtle noise to prevent flat, dead backgrounds in marketing sections."
+  },
+  "motion_and_animations": {
+    "public_site": "Smooth scrolling. Subtle fade-up and staggered entrances for list items via Framer Motion. Avoid excessive animations.",
+    "interactions": "Hover states must increase contrast. Explicit focus states for accessibility.",
+    "exam_alerts": "Harsh, immediate snap-in. No 'soft' entrance. High urgency."
+  },
+  "image_urls": {
+    "hero_background": {
+      "url": "https://images.unsplash.com/photo-1635372722656-389f87a941b7",
+      "description": "Complex mathematics chalkboard"
+    },
+    "founder_portrait": {
+      "url": "https://images.pexels.com/photos/39190849/pexels-photo-39190849.jpeg",
+      "description": "Elderly professor writing equations (Dr. Subrata Saha placeholder)"
+    },
+    "students_studying": {
+      "url": "https://images.pexels.com/photos/7092523/pexels-photo-7092523.jpeg",
+      "description": "Students taking exam"
+    },
+    "geometric_gold_abstract": {
+      "url": "https://images.pexels.com/photos/13336520/pexels-photo-13336520.png",
+      "description": "Complex gold geometric sculpture for premium section backgrounds"
+    }
+  },
+  "dependencies_to_install": [
+    "lucide-react",
+    "framer-motion",
+    "sonner"
+  ],
+  "accessibility_and_testing": {
+    "contrast": "Ensure Ivory/White/Gold text meets 4.5:1 against Dark Navy/Charcoal backgrounds.",
+    "test_attributes": "All interactive elements, inputs, buttons, menus, and alerts MUST include `data-testid` (e.g., `data-testid=\"exam-violation-modal\"`)."
+  },
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "CRITICAL: Do NOT use complete transparent backgrounds in headers, dropdowns, overlays, or any surface with content underneath. Use backdrop-blur + semi-solid bg.",
+    "Apply 'data-testid' to ALL interactive and key informational elements using kebab-case role-based names.",
+    "Do NOT center align the app container (.App { text-align: center; } is banned). Left-align dense content.",
+    "Avoid typical generic 'SaaS Blue' or AI slop. Stick strictly to the Navy/Charcoal/Gold/Ivory premium palette.",
+    "Marketing sections (Home, About, Achievers, Videos, Books) use HTML/Tailwind for custom artful layouts. Dashboards use customized Shadcn components.",
+    "Exam taking module must feature strict, screen-obscuring pop-ups for tab-switch cheating alerts ('ALL POP UP SCREEN').",
+    "ERP grids (Admin, Student, Teacher, Management) should use tightly structured dense layouts with borders to separate data. Include clear 'Delete' buttons with destructive styling on tables.",
+    "Visual Website Designer must have clear drag/drop list or click-to-add mechanics with an active property panel.",
+    "Do NOT use AI Emoji characters for icons. Use clean SVG icons via Lucide."
+  ]
+}
