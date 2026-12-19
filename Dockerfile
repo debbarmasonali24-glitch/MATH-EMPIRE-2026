@@ -1,7 +1,7 @@
 ﻿FROM node:20-bookworm-slim AS frontend-build
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
-RUN npm install
+RUN npm ci --legacy-peer-deps
 COPY frontend/ ./
 RUN npm run build
 
@@ -13,3 +13,4 @@ WORKDIR /app/backend
 RUN pip install --no-cache-dir -r requirements.txt
 ENV PYTHONPATH=/app/backend
 CMD ["sh", "-c", "uvicorn server:app --host 0.0.0.0 --port ${PORT:-10000}"]
+
