@@ -3,12 +3,10 @@
   "services": {
     "backend": {
       "root": "backend/",
-      "framework": "fastapi",
       "entrypoint": "server:app"
     },
     "frontend": {
-      "root": "frontend/",
-      "framework": "create-react-app"
+      "root": "frontend/"
     }
   },
   "rewrites": [
