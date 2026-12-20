@@ -1,131 +1,172 @@
-/* Math Empire classic hospital-management dashboard.
-   Scoped to non-student /dashboard routes only. */
+/* =========================================================
+   Math Empire — Modern Hospital Management System (HMS) CSS
+   Applied to all Staff Panels (/dashboard/*)
+   ========================================================= */
 
 .me-dashboard {
-  --dash-navy: #17324d;
-  --dash-blue: #2563eb;
-  --dash-blue-dark: #1d4ed8;
-  --dash-bg: #f3f6fa;
-  --dash-border: #dbe3ec;
-  --dash-text: #334155;
-  --dash-muted: #64748b;
+  --hms-sidebar: #0e2433;
+  --hms-sidebar-dark: #0a1b27;
+  --hms-sidebar-border: #1d3a4f;
+  --hms-primary: #0f766e;       /* calm clinical teal */
+  --hms-primary-hover: #0d9488;
+  --hms-accent: #0284c7;        /* clean medical blue */
+  --hms-accent-hover: #0369a1;
+  --hms-bg: #f1f5f9;
+  --hms-surface: #ffffff;
+  --hms-surface-alt: #f8fafc;
+  --hms-border: #e2e8f0;
+  --hms-text: #1e293b;
+  --hms-muted: #64748b;
+  --hms-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 6px rgba(15, 23, 42, 0.03);
+  --hms-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
   min-height: 100vh;
-  background: var(--dash-bg) !important;
-  color: var(--dash-text) !important;
-  font-family: "IBM Plex Sans", "Plus Jakarta Sans", sans-serif;
+  background: var(--hms-bg) !important;
+  color: var(--hms-text) !important;
+  font-family: "IBM Plex Sans", "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
+/* ---------- Sidebar ---------- */
 .me-dashboard aside {
-  width: 260px;
-  min-width: 260px;
+  width: 264px;
+  min-width: 264px;
   height: 100vh;
-  background: var(--dash-navy) !important;
-  border-right: 1px solid #294761 !important;
-  box-shadow: 3px 0 14px rgba(15, 23, 42, .08);
+  background: linear-gradient(180deg, var(--hms-sidebar) 0%, var(--hms-sidebar-dark) 100%) !important;
+  border-right: 1px solid var(--hms-sidebar-border) !important;
+  box-shadow: 4px 0 20px rgba(14, 36, 51, 0.14);
 }
 
 .me-dashboard aside > div:first-child {
-  background: #142b42;
-  border-color: #294761 !important;
-  padding: 22px 18px;
+  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--hms-sidebar-border) !important;
+  padding: 20px 18px;
 }
 
 .me-dashboard aside nav {
-  padding: 18px 12px;
+  padding: 16px 12px;
 }
 
 .me-dashboard aside nav p {
-  color: #9fb3c8 !important;
+  color: #7ea3bc !important;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: .13em;
-  margin: 0 10px 9px;
+  letter-spacing: 0.14em;
+  margin: 0 12px 8px;
+  text-transform: uppercase;
 }
 
 .me-dashboard aside nav a {
-  color: #d7e2ed !important;
-  border-radius: 6px !important;
-  padding: 10px 12px !important;
-  margin: 3px 0;
+  color: #cbdce7 !important;
+  border-radius: 8px !important;
+  padding: 9px 12px !important;
+  margin: 2px 0;
   font-size: 13px;
   font-weight: 500;
-  transition: background .18s ease, color .18s ease;
+  border-left: 3px solid transparent;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease;
 }
 
 .me-dashboard aside nav a:hover {
-  background: rgba(255,255,255,.10) !important;
-  color: #fff !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
 }
 
 .me-dashboard aside nav a[class*="bg-[#D4AF37]"],
 .me-dashboard aside nav a[aria-current="page"] {
-  background: #16a34a !important;
-  color: #fff !important;
+  background: linear-gradient(90deg, var(--hms-primary) 0%, #0d9488 100%) !important;
+  color: #ffffff !important;
+  border-left: 3px solid #5eead4;
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.28);
 }
 
 .me-dashboard aside > div:last-child {
-  background: #142b42;
-  border-color: #294761 !important;
+  background: rgba(0, 0, 0, 0.18);
+  border-color: var(--hms-sidebar-border) !important;
   padding: 16px;
 }
 
 .me-dashboard aside > div:last-child p:first-child {
-  color: #fff !important;
+  color: #f8fafc !important;
   font-weight: 600;
 }
 
 .me-dashboard aside > div:last-child p:nth-child(2) {
-  color: #a9bbcd !important;
+  color: #94b2c7 !important;
 }
 
+/* ---------- Top Header Bar ---------- */
 .me-dashboard header {
-  min-height: 66px;
-  height: 66px;
-  background: rgba(255,255,255,.97) !important;
-  border-bottom: 1px solid var(--dash-border) !important;
-  box-shadow: 0 2px 8px rgba(15,23,42,.035);
-  color: var(--dash-text) !important;
+  min-height: 64px;
+  height: 64px;
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-bottom: 1px solid var(--hms-border) !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+  color: var(--hms-text) !important;
+  backdrop-filter: blur(8px);
 }
 
 .me-dashboard header p,
 .me-dashboard header a {
-  color: var(--dash-muted) !important;
+  color: var(--hms-muted) !important;
+  font-weight: 500;
 }
 
 .me-dashboard header a:hover {
-  color: var(--dash-blue) !important;
+  color: var(--hms-primary) !important;
 }
 
+/* ---------- Main Workspace ---------- */
 .me-dashboard main {
-  min-height: calc(100vh - 66px);
+  min-height: calc(100vh - 64px);
   padding: 28px 32px !important;
-  background: var(--dash-bg);
+  background: var(--hms-bg);
 }
 
 .me-dashboard h1,
 .me-dashboard h2,
 .me-dashboard h3,
 .me-dashboard h4 {
-  color: #172b43;
+  color: #0f172a;
+  letter-spacing: -0.01em;
 }
 
+.me-dashboard main [data-testid="page-title"] {
+  font-family: "IBM Plex Sans", "Plus Jakarta Sans", sans-serif;
+  font-weight: 700;
+  font-size: 1.75rem;
+  color: #0e2433;
+}
+
+/* ---------- Cards & Panels ---------- */
 .me-dashboard [class*="bg-[#1C2541]"],
-.me-dashboard [class*="bg-[#151D32]"] {
-  background: #fff !important;
+.me-dashboard [class*="bg-[#151D32]"],
+.me-dashboard [class*="bg-white"] {
+  background: var(--hms-surface) !important;
+  border-color: var(--hms-border) !important;
+  box-shadow: var(--hms-shadow-sm);
+  border-radius: 12px;
+}
+
+.me-dashboard main a[class*="bg-[#1C2541]"]:hover {
+  border-color: var(--hms-primary) !important;
+  box-shadow: var(--hms-shadow-md);
+  transform: translateY(-2px);
+  transition: all 0.2s ease;
 }
 
 .me-dashboard [class*="bg-[#0B132B]"] {
-  background: #f8fafc !important;
+  background: var(--hms-surface-alt) !important;
+  border-color: var(--hms-border) !important;
 }
 
 .me-dashboard [class*="border-[#2a3558]"],
 .me-dashboard [class*="border-[#39476d]"] {
-  border-color: var(--dash-border) !important;
+  border-color: var(--hms-border) !important;
 }
 
+/* ---------- Typography Colors ---------- */
 .me-dashboard [class*="text-[#FFFFF0]"],
 .me-dashboard [class*="text-white"] {
-  color: #172b43 !important;
+  color: #0f172a !important;
 }
 
 .me-dashboard [class*="text-[#E8E6DA]"],
@@ -135,30 +176,38 @@
 
 .me-dashboard [class*="text-[#9AA3B8]"],
 .me-dashboard [class*="text-[#6b7491]"] {
-  color: var(--dash-muted) !important;
+  color: var(--hms-muted) !important;
 }
 
 .me-dashboard [class*="text-[#D4AF37]"] {
-  color: var(--dash-blue) !important;
+  color: var(--hms-primary) !important;
 }
 
-.me-dashboard [class*="bg-[#D4AF37]"] {
-  background-color: var(--dash-blue) !important;
-  color: #fff !important;
+/* ---------- Buttons ---------- */
+.me-dashboard [class*="bg-[#D4AF37]"],
+.me-dashboard button[class*="bg-[#2563eb]"] {
+  background-color: var(--hms-primary) !important;
+  color: #ffffff !important;
+  border-radius: 8px !important;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(15, 118, 110, 0.2);
 }
 
 .me-dashboard button[class*="bg-[#D4AF37]"]:hover,
-.me-dashboard a[class*="bg-[#D4AF37]"]:hover {
-  background-color: var(--dash-blue-dark) !important;
+.me-dashboard a[class*="bg-[#D4AF37]"]:hover,
+.me-dashboard button[class*="bg-[#2563eb]"]:hover {
+  background-color: var(--hms-primary-hover) !important;
 }
 
+/* ---------- Inputs & Selects ---------- */
 .me-dashboard input:not([type="checkbox"]):not([type="radio"]),
 .me-dashboard textarea,
 .me-dashboard select {
-  background: #fff !important;
-  color: #1e293b !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
   border: 1px solid #cbd5e1 !important;
-  border-radius: 5px !important;
+  border-radius: 8px !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .me-dashboard input::placeholder,
@@ -169,47 +218,80 @@
 .me-dashboard input:focus,
 .me-dashboard textarea:focus,
 .me-dashboard select:focus {
-  border-color: var(--dash-blue) !important;
-  outline: 2px solid rgba(37,99,235,.12);
+  border-color: var(--hms-primary) !important;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+  outline: none;
 }
 
+.me-dashboard input[type="checkbox"],
+.me-dashboard input[type="radio"] {
+  accent-color: var(--hms-primary);
+}
+
+/* ---------- Data Tables ---------- */
 .me-dashboard table {
   width: 100%;
-  border-collapse: collapse;
-  background: #fff;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--hms-surface);
+  border-radius: 12px;
+  overflow: hidden;
 }
 
 .me-dashboard th {
-  background: #f1f5f9;
+  background: #f8fafc;
   color: #475569;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: .045em;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--hms-border);
 }
 
 .me-dashboard th,
 .me-dashboard td {
-  border-bottom: 1px solid #e2e8f0;
-  padding: 11px 13px;
+  border-bottom: 1px solid #edf2f7;
+  padding: 12px 14px;
   text-align: left;
 }
 
-.me-dashboard tr:hover td {
-  background: #f8fafc;
+.me-dashboard tr:last-child td {
+  border-bottom: none;
 }
 
-.me-dashboard [class*="rounded-md"][class*="border"] {
-  border-radius: 8px;
+.me-dashboard tbody tr:hover td {
+  background: #f0fdfa;
+}
+
+/* ---------- Badges & Selection ---------- */
+.me-dashboard .text-emerald-300,
+.me-dashboard .text-green-300 {
+  color: #047857 !important;
+}
+
+.me-dashboard button[aria-pressed="true"],
+.me-dashboard [role="tab"][aria-selected="true"],
+.me-dashboard [data-state="active"] {
+  background-color: var(--hms-primary) !important;
+  color: #ffffff !important;
+  border-color: var(--hms-primary) !important;
+}
+
+.me-dashboard button:focus-visible,
+.me-dashboard a:focus-visible {
+  outline: 2px solid var(--hms-primary);
+  outline-offset: 2px;
 }
 
 .me-dashboard .dash-scroll::-webkit-scrollbar-thumb {
-  background: #64748b;
+  background: #94a3b8;
+  border-radius: 999px;
 }
 
+/* ---------- Responsive ---------- */
 @media (max-width: 1023px) {
   .me-dashboard main {
-    padding: 22px 18px !important;
+    padding: 20px 16px !important;
   }
 
   .me-dashboard aside {
@@ -220,7 +302,7 @@
 
 @media (max-width: 640px) {
   .me-dashboard main {
-    padding: 16px 12px !important;
+    padding: 14px 12px !important;
   }
 
   .me-dashboard header {
@@ -231,36 +313,4 @@
   .me-dashboard table {
     min-width: 640px;
   }
-}
-
-
-/* White + Blue + Green selection system */
-.me-dashboard aside nav a[aria-current="page"] {
-  background: #16a34a !important;
-  color: #ffffff !important;
-  border-left: 3px solid #86efac;
-}
-
-.me-dashboard input[type="checkbox"],
-.me-dashboard input[type="radio"] {
-  accent-color: #16a34a;
-}
-
-.me-dashboard button[aria-pressed="true"],
-.me-dashboard [role="tab"][aria-selected="true"],
-.me-dashboard [data-state="active"] {
-  background-color: #16a34a !important;
-  color: #ffffff !important;
-  border-color: #16a34a !important;
-}
-
-.me-dashboard button:focus-visible,
-.me-dashboard a:focus-visible {
-  outline: 2px solid #16a34a;
-  outline-offset: 2px;
-}
-
-.me-dashboard .text-emerald-300,
-.me-dashboard .text-green-300 {
-  color: #15803d !important;
 }

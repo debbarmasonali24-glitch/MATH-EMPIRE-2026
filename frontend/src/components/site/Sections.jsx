@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Phone, Mail, MapPin, Clock, MessageCircle, Play, Download, ShoppingBag, Trophy, Award, Quote, X, GraduationCap, ArrowRight, UserRound } from "lucide-react";
+import { Phone, Mail, MapPin, Clock, MessageCircle, Play, Download, ShoppingBag, Trophy, Award, Quote, X, GraduationCap, ArrowRight, UserRound, Smartphone, PlayCircle, ShieldCheck } from "lucide-react";
 import { api, fileUrl, ytId, ytThumb, waLink } from "../../lib/api";
 
 const shadowMap = { none: "none", sm: "0 6px 18px -10px rgba(0,0,0,.6)", lg: "0 30px 60px -30px rgba(0,0,0,.9)" };
@@ -585,6 +585,59 @@ function Collection({ section }) {
 export const RENDERERS = { hero: Hero, stats: Stats, text: TextSec, list: ListSec, image_text: ImageText, quote: QuoteSec, cta: Cta,
   media: Media, contact: ContactSec, collection: Collection, page_header: PageHeader };
 
+function AppDownloadSection({ settings = {} }) {
+  const app = settings.appDownload || {};
+  const safeUrl = (value) => {
+    if (!value || typeof value !== "string") return "";
+    try {
+      const parsed = new URL(value.trim());
+      return ["https:", "http:"].includes(parsed.protocol) ? parsed.href : "";
+    } catch {
+      return "";
+    }
+  };
+  const apkUrl = safeUrl(app.apkUrl);
+  const playStoreUrl = safeUrl(app.playStoreUrl);
+  return (
+    <section id="download-app" className="me-app-download relative overflow-hidden">
+      <div className="me-app-download-glow" aria-hidden="true" />
+      <div className="relative max-w-[1200px] mx-auto px-6 md:px-10 py-20 md:py-24">
+        <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-12 items-center">
+          <div>
+            <p className="uppercase tracking-[0.28em] text-xs mb-5 me-app-eyebrow">Learn anywhere, anytime</p>
+            <h2 className="font-display text-4xl sm:text-5xl leading-tight me-app-title">Math Empire in your pocket.</h2>
+            <p className="mt-6 max-w-2xl text-base md:text-lg leading-relaxed me-app-copy">
+              Stay connected with your learning journey. Access your student experience from your mobile device when the official app is released.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              {apkUrl ? (
+                <a href={apkUrl} className="me-app-store-button" target="_blank" rel="noopener noreferrer" data-testid="app-apk-download"><Download size={19} /> Android APK <small>Download</small></a>
+              ) : (
+                <span className="me-app-store-button" aria-disabled="true" data-testid="app-apk-coming-soon"><Download size={19} /> Android APK <small>Coming soon</small></span>
+              )}
+              {playStoreUrl ? (
+                <a href={playStoreUrl} className="me-app-store-button me-app-store-button-muted" target="_blank" rel="noopener noreferrer" data-testid="app-playstore-download"><PlayCircle size={20} /> Google Play <small>Get the app</small></a>
+              ) : (
+                <span className="me-app-store-button me-app-store-button-muted" aria-disabled="true" data-testid="app-playstore-coming-soon"><PlayCircle size={20} /> Google Play <small>Coming soon</small></span>
+              )}
+            </div>
+            <p className="mt-5 text-xs me-app-note">Official app links are managed by the Math Empire Advanced Admin.</p>
+          </div>
+          <div className="me-app-preview mx-auto" aria-hidden="true">
+            <div className="me-app-preview-top"><span /><span /><span /></div>
+            <div className="me-app-preview-icon"><span>Σ</span></div>
+            <p className="me-app-preview-name">MATH EMPIRE</p>
+            <p className="me-app-preview-tag">A SCHOOL OF MATHEMATICS</p>
+            <div className="me-app-preview-line" />
+            <div className="me-app-preview-feature"><ShieldCheck size={17} /> Student-focused learning</div>
+            <div className="me-app-preview-feature"><Smartphone size={17} /> Designed for mobile access</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function PageRenderer({ page, settings }) {
   return (
     <>
@@ -592,6 +645,7 @@ export function PageRenderer({ page, settings }) {
         const R = RENDERERS[s.type];
         return R ? <R key={s.id} section={s} settings={settings} /> : null;
       })}
+      {page.slug === "home" && <AppDownloadSection settings={settings} />}
     </>
   );
 }

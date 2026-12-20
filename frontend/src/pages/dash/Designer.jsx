@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Monitor, Tablet, Smartphone, Save, Rocket, History, Plus, Copy, Trash2, Eye, EyeOff, GripVertical, ChevronUp, ChevronDown, ExternalLink, Palette, FileText, Layers } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, fmtDate } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
 import { Loading, Modal, DeleteButton, inp, btn, btnGhost } from "../../components/dash/ui";
 import { Field, SECTION_TYPES, STYLE_GROUPS, THEME_FIELDS, defaultProps } from "./designerFields";
 
@@ -38,7 +39,7 @@ function SectionPanel({ section, update }) {
   );
 }
 
-function GlobalPanel({ draft, setSettings, page, setPage }) {
+function GlobalPanel({ draft, setSettings, page, setPage, isAdvancedAdmin }) {
   const s = draft.settings;
   const [themes, setThemes] = useState([]);
   const [name, setName] = useState("");
@@ -84,6 +85,11 @@ function GlobalPanel({ draft, setSettings, page, setPage }) {
       <Group title="Contact details (used in footer & contact sections)">
         {["phone", "whatsapp", "email", "address", "hours", "mapQuery", "socials"].map((k) => <Field key={k} f={{ key: `c-${k}`, label: k, type: k === "socials" ? "textarea" : "text", rows: 3 }} value={s.contact?.[k]} onChange={(v) => sub("contact", k, v)} />)}
       </Group>
+      {isAdvancedAdmin && <Group title="App Download Settings (Advanced Admin)">
+        <p className="text-xs text-[#9AA3B8]">Set the official Android APK and Google Play Store URLs. Save the draft and publish the website to update the public download section. Leave a field empty to show “Coming soon”.</p>
+        <Field f={{ key: "apkUrl", label: "Android APK download URL", placeholder: "https://example.com/math-empire.apk" }} value={s.appDownload?.apkUrl} onChange={(v) => sub("appDownload", "apkUrl", v.trim())} />
+        <Field f={{ key: "playStoreUrl", label: "Google Play Store URL", placeholder: "https://play.google.com/store/apps/details?id=..." }} value={s.appDownload?.playStoreUrl} onChange={(v) => sub("appDownload", "playStoreUrl", v.trim())} />
+      </Group>}
       <Group title="SEO — whole site">
         <Field f={{ key: "st", label: "Default title" }} value={s.seo?.title} onChange={(v) => sub("seo", "title", v)} />
         <Field f={{ key: "sd", label: "Default description", type: "textarea", rows: 3 }} value={s.seo?.description} onChange={(v) => sub("seo", "description", v)} />
@@ -161,6 +167,8 @@ function SectionsTab({ page, setPage, sel, setSel }) {
 }
 
 export default function Designer() {
+  const { user } = useAuth();
+  const isAdvancedAdmin = user?.role === "super_admin";
   const [draft, setDraft] = useState(null);
   const [meta, setMeta] = useState({});
   const [slug, setSlug] = useState("home");
@@ -237,7 +245,7 @@ export default function Designer() {
         </div>
         <div className="border-l border-[#2a3558] overflow-y-auto dash-scroll p-4">
           {section && tab !== "global" ? <SectionPanel section={section} update={(s) => setPage({ ...page, sections: page.sections.map((x) => (x.id === s.id ? s : x)) })} />
-            : <GlobalPanel draft={draft} setSettings={(settings) => change({ ...draft, settings })} page={page} setPage={setPage} />}
+            : <GlobalPanel draft={draft} setSettings={(settings) => change({ ...draft, settings })} page={page} setPage={setPage} isAdvancedAdmin={isAdvancedAdmin} />}
         </div>
       </div>
       <Modal open={versions !== null} onClose={() => setVersions(null)} title="Published versions">

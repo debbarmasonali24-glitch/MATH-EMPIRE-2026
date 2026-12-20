@@ -4,6 +4,7 @@ import { Menu, X, MessageCircle } from "lucide-react";
 import { useSite, themeVars } from "../../lib/site";
 import { useAuth } from "../../lib/auth";
 import { fileUrl, waLink } from "../../lib/api";
+import "./PublicSiteClassic.css";
 
 export function Logo({ settings, small }) {
   return (
@@ -36,6 +37,7 @@ export function SiteHeader({ settings, pages, preview }) {
         <nav className="hidden min-[1360px]:flex items-center gap-5">
           {nav.map((p) => <NavLink key={p.slug} to={link(p)} end className={cls} data-testid={`nav-${p.slug}`}>{p.title}</NavLink>)}
           {h.showAdmission !== false && <NavLink to="/admission" className={cls} data-testid="nav-admission">Student Admission</NavLink>}
+          <Link to="/#download-app" className="text-sm whitespace-nowrap transition-colors hover:text-[color:var(--me-gold)]" data-testid="nav-download-app">Download Our App</Link>
           <Link to={user ? (user.role === "student" ? "/student" : "/dashboard") : "/login"} className="text-sm hover:text-[color:var(--me-gold)] transition-colors" data-testid="nav-login">
             {user ? "My Panel" : "Login"}
           </Link>
@@ -47,6 +49,7 @@ export function SiteHeader({ settings, pages, preview }) {
         <div className="min-[1360px]:hidden px-6 pb-6 flex flex-col gap-4 bg-[color:var(--me-navy)]" data-testid="mobile-menu">
           {nav.map((p) => <NavLink key={p.slug} to={link(p)} end className={cls} onClick={() => setOpen(false)}>{p.title}</NavLink>)}
           <NavLink to="/admission" className={cls} onClick={() => setOpen(false)}>Student Admission</NavLink>
+          <Link to="/#download-app" className={cls} onClick={() => setOpen(false)}>Download Our App</Link>
           <Link to="/login" className="me-btn justify-center" onClick={() => setOpen(false)}>Login</Link>
         </div>
       )}
@@ -66,6 +69,7 @@ export function SiteFooter({ settings, pages }) {
         <div className="grid grid-cols-2 gap-2 text-sm">
           {pages.filter((p) => p.show_in_nav).map((p) => <Link key={p.slug} to={p.slug === "home" ? "/" : `/${p.slug}`} className="hover:text-[color:var(--me-gold)]">{p.title}</Link>)}
           <Link to="/admission" className="hover:text-[color:var(--me-gold)]">Student Admission</Link>
+          <Link to="/#download-app" className="hover:text-[color:var(--me-gold)]">Download Our App</Link>
           <Link to="/login" className="hover:text-[color:var(--me-gold)]">Login</Link>
         </div>
         <div className="text-sm space-y-2 text-[color:var(--me-muted)]">
@@ -87,7 +91,7 @@ export default function PublicLayout() {
   if (!site) return <div className="min-h-screen flex items-center justify-center font-display text-3xl text-[#D4AF37] animate-pulse" data-testid="site-loading">Σ</div>;
   const s = site.settings;
   return (
-    <div style={{ ...themeVars(s.theme), background: "var(--me-navy)", color: "var(--me-text)", fontFamily: "var(--me-body-font)" }} className="min-h-screen">
+    <div style={{ ...themeVars(s.theme), background: "var(--me-navy)", color: "var(--me-text)", fontFamily: "var(--me-body-font)" }} className="me-public-site min-h-screen">
       <SiteHeader settings={s} pages={site.pages} />
       <main><Outlet /></main>
       <SiteFooter settings={s} pages={site.pages} />

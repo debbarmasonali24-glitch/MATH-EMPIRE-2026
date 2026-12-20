@@ -8,6 +8,7 @@ import { PageTitle, Panel, Empty, Loading, Badge, statusTone, inp, btn } from ".
 import { NotificationList } from "../dash/NotificationsPage";
 import { PasswordForm } from "../ChangePassword";
 import MathText from "../../components/MathText";
+import "./StudentPanelClassic.css";
 
 const TABS = [["profile", "My Profile", User], ["videos", "Classroom Videos", Video], ["papers", "Question Papers", FileText], ["materials", "Study Materials", FolderOpen],
   ["tests", "Online Tests", ClipboardList], ["results", "Results", Trophy], ["messages", "Messages", MessageSquare], ["notifications", "Notifications", Bell], ["password", "Change Password", KeyRound]];
@@ -409,7 +410,7 @@ export default function StudentPanel() {
     password: <Panel className="p-6"><PasswordForm /></Panel>,
   };
   return (
-    <div className="min-h-screen flex bg-[#0B132B] text-[#E8E6DA]">
+    <div className="me-student-portal min-h-screen flex bg-[#f5f7fb] text-[#1f2d3d]">
       <aside className={`${open ? "fixed inset-y-0 left-0 z-50" : "hidden"} lg:static lg:block w-64 bg-[#1C2541] border-r border-[#2a3558]`}>
         <div className="p-5 border-b border-[#2a3558] flex items-center gap-3"><img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-10 h-10" />
           <span><span className="block font-display text-lg tracking-widest">MATH EMPIRE</span><span className="block text-[10px] uppercase tracking-[0.2em] text-[#D4AF37]" data-testid="panel-name">Student Panel</span></span></div>
