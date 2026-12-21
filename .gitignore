@@ -38,6 +38,7 @@ dist
 *token.json*
 *credentials.json*
 backend/uploads/
+math-empire-backup-*.json
 
 # Logs and debug files
 npm-debug.log*

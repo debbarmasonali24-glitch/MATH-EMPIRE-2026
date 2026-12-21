@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api, errMsg } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { AuthShell, inCls } from "./Login";
+import { AuthShell, PasswordInput } from "./Login";
 
 export function PasswordForm({ onDone }) {
   const [cur, setCur] = useState("");
@@ -22,9 +22,9 @@ export function PasswordForm({ onDone }) {
   };
   return (
     <form onSubmit={submit} className="space-y-4 max-w-md">
-      <input className={inCls} type="password" placeholder="Current / temporary password" value={cur} onChange={(e) => setCur(e.target.value)} data-testid="current-password-input" aria-label="Current password" />
-      <input className={inCls} type="password" placeholder="New password (min 8)" value={pw} onChange={(e) => setPw(e.target.value)} data-testid="new-password-input" aria-label="New password" />
-      <input className={inCls} type="password" placeholder="Confirm new password" value={pw2} onChange={(e) => setPw2(e.target.value)} data-testid="confirm-password-input" aria-label="Confirm new password" />
+      <PasswordInput placeholder="Current / temporary password" value={cur} onChange={(e) => setCur(e.target.value)} data-testid="current-password-input" aria-label="Current password" />
+      <PasswordInput placeholder="New password (min 8)" value={pw} onChange={(e) => setPw(e.target.value)} data-testid="new-password-input" aria-label="New password" />
+      <PasswordInput placeholder="Confirm new password" value={pw2} onChange={(e) => setPw2(e.target.value)} data-testid="confirm-password-input" aria-label="Confirm new password" />
       <button className="me-btn" data-testid="change-password-submit">Change password</button>
     </form>
   );

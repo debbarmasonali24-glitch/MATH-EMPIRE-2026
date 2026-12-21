@@ -363,7 +363,11 @@ def sanitize(obj, key: str = ""):
 STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
 STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
 APP_NAME = "mathempire"
-UPLOAD_DIR = Path(__file__).resolve().parent / "uploads"
+UPLOAD_DIR = (
+    Path("/tmp/mathempire_uploads")
+    if os.environ.get("VERCEL")
+    else Path(__file__).resolve().parent / "uploads"
+)
 _storage_key = None
 
 

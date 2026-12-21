@@ -35,7 +35,9 @@ class ForgotIn(BaseModel):
 
 
 class ResetIn(BaseModel):
-    token: str
+    token: Optional[str] = ""
+    identifier: Optional[str] = ""
+    code: Optional[str] = ""
     new_password: str = Field(min_length=8)
 
 
@@ -162,26 +164,65 @@ async def issue_reset_link(user: dict, hours: int = 1) -> str:
 @router.post("/auth/forgot-password")
 async def forgot(body: ForgotIn):
     user = await find_by_identifier(body.identifier)
-    if user and user.get("email") and user.get("active", True):
-        link = await issue_reset_link(user)
-        await send_email(to=user["email"], subject="Reset your Math Empire password", html=email_html(
-            "Password reset", [f"Hello {user['name']},", "We received a request to reset your Math Empire password. "
-                               "This link is valid for 1 hour. If you did not request it, ignore this email."],
-            ("Set a new password", link)))
-    return {"ok": True, "message": "If the account exists and has an email, a reset link has been sent."}
+    if user and user.get("active", True):
+        code = f"{secrets.randbelow(900000) + 100000}"
+        token = secrets.token_urlsafe(32)
+        expires_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+        await db.password_reset_tokens.insert_one({
+            "token": token,
+            "code": code,
+            "user_id": user["id"],
+            "used": False,
+            "expires_at": expires_at,
+        })
+        if user.get("email"):
+            link = f"{FRONTEND_URL}/#/reset-password?token={token}"
+            await send_email(
+                to=user["email"],
+                subject="Reset your Math Empire password",
+                html=email_html(
+                    "Password reset",
+                    [
+                        f"Hello {user['name']},",
+                        f"Your temporary reset code is {code} (valid for 5 minutes).",
+                        "You can also use the button below to set a new password. If you did not request it, ignore this email.",
+                    ],
+                    ("Set a new password", link),
+                ),
+            )
+        await log(user, "forgot_password_code", user.get("email") or user.get("student_id", ""))
+        return {
+            "ok": True,
+            "message": "Temporary reset number generated. It will stay on screen for 5 minutes.",
+            "temp_code": code,
+            "expires_in_seconds": 300,
+            "identifier": body.identifier.strip(),
+        }
+    return {"ok": True, "message": "If the account exists and is active, a temporary reset code has been generated."}
 
 
 @router.post("/auth/reset-password")
 async def reset(body: ResetIn):
-    rec = await db.password_reset_tokens.find_one({"token": body.token})
+    rec = None
+    if body.token:
+        rec = await db.password_reset_tokens.find_one({"token": body.token})
+    elif body.identifier and body.code:
+        user = await find_by_identifier(body.identifier)
+        if user and user.get("active", True):
+            rec = await db.password_reset_tokens.find_one(
+                {"user_id": user["id"], "code": body.code.strip()},
+                sort=[("expires_at", -1)],
+            )
+    else:
+        raise HTTPException(400, "Reset token or temporary code is required")
     exp = rec["expires_at"] if rec else None
     if exp and exp.tzinfo is None:
         exp = exp.replace(tzinfo=timezone.utc)
-    if not rec or rec["used"] or exp < datetime.now(timezone.utc):
-        raise HTTPException(400, "This link is invalid or has expired")
+    if not rec or rec.get("used") or not exp or exp < datetime.now(timezone.utc):
+        raise HTTPException(400, "This reset code or link is invalid or has expired")
     await db.users.update_one({"id": rec["user_id"]}, {"$set": {
         "password_hash": hash_password(body.new_password), "must_change_password": False}})
-    await db.password_reset_tokens.update_one({"token": body.token}, {"$set": {"used": True}})
+    await db.password_reset_tokens.update_one({"_id": rec["_id"]}, {"$set": {"used": True}})
     return {"ok": True}
 
 
