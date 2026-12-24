@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { Smartphone, Trophy, Sparkles, Plus, Trash2, Save, RefreshCw, Download } from "lucide-react";
 import { toast } from "sonner";
-import { api, errMsg } from "../../lib/api";
+import { api, errMsg, fileUrl } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { PageTitle, Panel, Loading, Empty, inp, btn, btnGhost } from "../../components/dash/ui";
 import { RankCard } from "../../components/site/ScorecardSection";
@@ -12,14 +12,18 @@ export function ScorecardsAdmin() {
   const [form, setForm] = useState({
     course_id: "",
     rank: 1,
+    student_id: "",
     student_name: "",
     student_code: "",
+    photo: "",
     exam_title: "Overall Performance",
     score: 95,
     total: 100,
     remarks: "",
     published: true,
   });
+  const [matches, setMatches] = useState([]);
+  const [showMatches, setShowMatches] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
@@ -38,6 +42,49 @@ export function ScorecardsAdmin() {
 
   useEffect(() => { load(); }, [load]);
 
+  const searchStudents = useCallback(async (q) => {
+    const term = (q || "").trim();
+    if (term.length < 1) {
+      setMatches([]);
+      return;
+    }
+    try {
+      const { data } = await api.get(`/students/lookup?q=${encodeURIComponent(term)}`);
+      const list = data || [];
+      setMatches(list);
+      setShowMatches(list.length > 0);
+      // Auto-link exact match by Student ID or full Name so photo attaches immediately
+      const exact = list.find(
+        (s) =>
+          (s.student_id && s.student_id.toLowerCase() === term.toLowerCase()) ||
+          (s.name && s.name.toLowerCase() === term.toLowerCase())
+      );
+      if (exact) {
+        setForm((f) => ({
+          ...f,
+          student_id: exact.id,
+          student_code: exact.student_id || f.student_code,
+          photo: exact.photo || f.photo,
+        }));
+      }
+    } catch {
+      setMatches([]);
+    }
+  }, []);
+
+  const pickStudent = (stu) => {
+    setForm((f) => ({
+      ...f,
+      student_id: stu.id,
+      student_name: stu.name,
+      student_code: stu.student_id || "",
+      photo: stu.photo || "",
+      course_id: stu.course_id || f.course_id,
+    }));
+    setShowMatches(false);
+    setMatches([]);
+  };
+
   const save = async (e) => {
     e.preventDefault();
     if (!form.course_id || !form.student_name.trim()) {
@@ -52,8 +99,8 @@ export function ScorecardsAdmin() {
         score: Number(form.score),
         total: Number(form.total),
       });
-      toast.success("Scorecard entry added");
-      setForm((f) => ({ ...f, student_name: "", student_code: "", remarks: "" }));
+      toast.success("Scorecard entry added with student face photo!");
+      setForm((f) => ({ ...f, student_id: "", student_name: "", student_code: "", photo: "", remarks: "" }));
       load();
     } catch (er) {
       toast.error(errMsg(er));
@@ -120,24 +167,75 @@ export function ScorecardsAdmin() {
               <option value={3}>3rd Place</option>
             </select>
           </label>
-          <label className="text-xs font-medium text-[#475569]">
-            Student Name *
+          <label className="text-xs font-medium text-[#475569] relative">
+            Student Name * (auto-links face)
             <input
               className={`${inp} mt-1`}
               value={form.student_name}
-              onChange={(e) => setForm({ ...form, student_name: e.target.value })}
-              placeholder="e.g., PABITRA"
+              onChange={(e) => {
+                const val = e.target.value;
+                setForm({ ...form, student_name: val });
+                searchStudents(val);
+              }}
+              onFocus={() => { if (matches.length) setShowMatches(true); }}
+              onBlur={() => setTimeout(() => setShowMatches(false), 180)}
+              placeholder="Type name or ID…"
+              autoComplete="off"
             />
+            {showMatches && matches.length > 0 && (
+              <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-slate-300 rounded-lg shadow-xl max-h-56 overflow-y-auto">
+                {matches.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onMouseDown={(ev) => { ev.preventDefault(); pickStudent(s); }}
+                    className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-slate-100 border-b border-slate-100 last:border-0"
+                  >
+                    {s.photo ? (
+                      <img src={fileUrl(s.photo)} alt="" className="w-8 h-8 rounded-full object-cover border border-slate-300 shrink-0" />
+                    ) : (
+                      <span className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold shrink-0">
+                        {(s.name || "S").slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-slate-900 truncate">{s.name}</span>
+                      <span className="block text-[10px] text-slate-500 font-mono-me truncate">{s.student_id || "No ID"}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </label>
           <label className="text-xs font-medium text-[#475569]">
-            Student ID (optional)
+            Student ID (auto-fills name & face)
             <input
               className={`${inp} mt-1`}
               value={form.student_code}
-              onChange={(e) => setForm({ ...form, student_code: e.target.value })}
+              onChange={(e) => {
+                const val = e.target.value;
+                setForm({ ...form, student_code: val });
+                searchStudents(val);
+              }}
               placeholder="ME-STU-2026-..."
+              autoComplete="off"
             />
           </label>
+          {(form.photo || form.student_id) && (
+            <div className="md:col-span-3 flex items-center gap-3 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs">
+              {form.photo ? (
+                <img src={fileUrl(form.photo)} alt={form.student_name} className="w-11 h-11 rounded-full object-cover border-2 border-emerald-500 shrink-0" />
+              ) : (
+                <span className="w-11 h-11 rounded-full bg-emerald-200 flex items-center justify-center font-bold shrink-0">
+                  {(form.student_name || "S").slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <div>
+                <p className="font-semibold">Student linked: {form.student_name} {form.student_code ? `(${form.student_code})` : ""}</p>
+                <p>{form.photo ? "Face photo will appear directly on this Scorecard." : "No profile photo uploaded yet — once the student uploads one, it will appear automatically."}</p>
+              </div>
+            </div>
+          )}
           <label className="text-xs font-medium text-[#475569]">
             Exam / Title
             <input

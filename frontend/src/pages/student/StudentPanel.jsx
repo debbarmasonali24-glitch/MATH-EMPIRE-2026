@@ -37,7 +37,37 @@ const useGet = (url) => {
 };
 
 function Profile() {
-  const [p] = useGet("/my/profile");
+  const [p, reloadProfile] = useGet("/my/profile");
+  const { setUser } = useAuth();
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
+  const onPhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file (JPG, PNG, WEBP, or GIF).");
+      return;
+    }
+    if (file.size > 60 * 1024 * 1024) {
+      toast.error("Photo must be 60 MB or smaller.");
+      return;
+    }
+    setUploadingPhoto(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const { data } = await api.post("/my/photo", fd);
+      setUser((prev) => (prev ? { ...prev, photo: data.photo } : prev));
+      toast.success("Profile photo uploaded and linked to your Scorecards!");
+      reloadProfile();
+    } catch (er) {
+      toast.error(errMsg(er));
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   if (!p || Array.isArray(p)) return <Loading />;
   const u = p.user;
   const approval = (p.approval_status || u.approval_status || "APPROVED").toUpperCase();
@@ -56,6 +86,34 @@ function Profile() {
   ];
   return (
     <div className="space-y-6">
+      <Panel className="p-5 flex flex-wrap items-center justify-between gap-4" data-testid="student-photo-card">
+        <div className="flex items-center gap-4">
+          {u.photo ? (
+            <img
+              src={fileUrl(u.photo)}
+              alt={u.name}
+              className="w-20 h-20 rounded-full object-cover border-2 border-[#D4AF37]"
+              data-testid="student-profile-photo"
+            />
+          ) : (
+            <div className="w-20 h-20 rounded-full bg-[#1C2541] border-2 border-[#D4AF37]/60 flex items-center justify-center font-display text-3xl text-[#D4AF37]">
+              {(u.name || "S").slice(0, 1).toUpperCase()}
+            </div>
+          )}
+          <div>
+            <p className="font-display text-xl font-semibold">{u.name}</p>
+            <p className="text-xs text-[#64748b] font-mono-me">{u.student_id || "Student"}</p>
+            <p className="text-xs text-[#475569] mt-1">
+              Upload your face photo (max 60 MB). It automatically appears on your Course Scorecards.
+            </p>
+          </div>
+        </div>
+        <label className={`${btn} cursor-pointer ${uploadingPhoto ? "opacity-60 pointer-events-none" : ""}`} data-testid="upload-student-photo-btn">
+          <Camera size={16} />
+          {uploadingPhoto ? "Uploading…" : u.photo ? "Change Photo" : "Upload Photo (max 60 MB)"}
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={onPhotoChange} />
+        </label>
+      </Panel>
       {approval === "PENDING" && (
         <div className="p-5 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-200" data-testid="student-pending-banner">
           <p className="font-semibold text-base">Your application is under review. Please wait for administrator approval.</p>

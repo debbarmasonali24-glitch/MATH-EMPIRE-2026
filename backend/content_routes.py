@@ -115,7 +115,7 @@ async def delete_content(kind: str, item_id: str, user=Depends(staff_only)):
 # ---------------- files ----------------
 ALLOWED = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
            "application/pdf": "pdf", "video/mp4": "mp4", "video/webm": "webm"}
-MAX_MB = {"video": 60, "default": 10}
+MAX_MB = {"video": 60, "image": 60, "default": 10}
 
 
 async def _store(file: UploadFile, owner: str, public: bool, allowed=ALLOWED):
@@ -123,7 +123,12 @@ async def _store(file: UploadFile, owner: str, public: bool, allowed=ALLOWED):
     if ctype not in allowed:
         raise HTTPException(400, "Only JPG, PNG, WEBP, GIF, PDF, MP4 or WEBM files are allowed")
     data = await file.read()
-    limit = MAX_MB["video"] if ctype.startswith("video") else MAX_MB["default"]
+    if ctype.startswith("video"):
+        limit = MAX_MB["video"]
+    elif ctype.startswith("image"):
+        limit = MAX_MB["image"]
+    else:
+        limit = MAX_MB["default"]
     if len(data) > limit * 1024 * 1024:
         raise HTTPException(400, f"File is too large (max {limit} MB)")
     fid = new_id()
@@ -136,6 +141,23 @@ async def _store(file: UploadFile, owner: str, public: bool, allowed=ALLOWED):
                                "content_type": ctype, "size": len(data), "public": public, "owner": owner,
                                "is_deleted": False, "created_at": now()})
     return {"id": fid, "url": f"/api/files/{fid}", "name": file.filename, "content_type": ctype}
+
+
+@router.post("/my/photo")
+async def upload_student_photo(file: UploadFile = File(...), user=Depends(get_user)):
+    if user.get("role") != "student":
+        raise HTTPException(403, "Only students can update their student profile photo here.")
+    img_allowed = {k: v for k, v in ALLOWED.items() if k.startswith("image/")}
+    stored = await _store(file, user["id"], True, img_allowed)
+    photo_url = stored["url"]
+    await db.users.update_one({"id": user["id"]}, {"$set": {"photo": photo_url, "photo_updated_at": now()}})
+    # Sync photo to existing scorecards for this student so Top 3 leaderboards stay updated
+    match_or = [{"student_id": user["id"]}]
+    if user.get("student_id"):
+        match_or.append({"student_code": user["student_id"]})
+    await db.scorecards.update_many({"$or": match_or}, {"$set": {"photo": photo_url, "student_id": user["id"]}})
+    await log(user, "upload_student_photo", user.get("student_id") or user.get("name", ""))
+    return {"ok": True, "photo": photo_url, "url": photo_url}
 
 
 @router.post("/files/upload")

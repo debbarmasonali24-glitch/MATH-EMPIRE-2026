@@ -90,6 +90,7 @@ async def update_app_settings(body: AppSettingsIn, user=Depends(get_user)):
 class ScorecardIn(BaseModel):
     course_id: str
     rank: int = Field(ge=1, le=10)
+    student_id: Optional[str] = ""
     student_name: str = Field(min_length=1, max_length=120)
     student_code: Optional[str] = ""
     exam_title: Optional[str] = "Overall Performance"
@@ -98,6 +99,70 @@ class ScorecardIn(BaseModel):
     remarks: Optional[str] = ""
     photo: Optional[str] = ""
     published: bool = True
+
+
+async def _find_student_for_scorecard(student_id: str = "", student_code: str = "", student_name: str = ""):
+    if student_id:
+        u = await db.users.find_one({"id": student_id, "role": "student"}, {"_id": 0, "id": 1, "student_id": 1, "name": 1, "photo": 1})
+        if u:
+            return u
+    if student_code:
+        u = await db.users.find_one(
+            {"student_id": {"$regex": f"^{student_code.strip()}$", "$options": "i"}, "role": "student"},
+            {"_id": 0, "id": 1, "student_id": 1, "name": 1, "photo": 1},
+        )
+        if u:
+            return u
+    if student_name:
+        import re
+        u = await db.users.find_one(
+            {"name": {"$regex": f"^{re.escape(student_name.strip())}$", "$options": "i"}, "role": "student"},
+            {"_id": 0, "id": 1, "student_id": 1, "name": 1, "photo": 1},
+        )
+        if u:
+            return u
+    return None
+
+
+async def _enrich_with_photos(entries: list):
+    """Attach the latest student profile photo dynamically so face photos stay synced with scorecards."""
+    if not entries:
+        return entries
+    out = []
+    for e in entries:
+        item = dict(e)
+        if not item.get("photo"):
+            stu = await _find_student_for_scorecard(
+                item.get("student_id") or "",
+                item.get("student_code") or "",
+                item.get("student_name") or "",
+            )
+            if stu:
+                if stu.get("photo"):
+                    item["photo"] = stu["photo"]
+                if not item.get("student_id"):
+                    item["student_id"] = stu["id"]
+                if not item.get("student_code") and stu.get("student_id"):
+                    item["student_code"] = stu["student_id"]
+        out.append(item)
+    return out
+
+
+@router.get("/students/lookup")
+async def lookup_students(q: str = "", user=Depends(staff_only)):
+    if not (user.get("role") == "super_admin" or has(user, "manage_tests", "manage_students")):
+        raise HTTPException(403, "No permission")
+    import re
+    term = (q or "").strip()
+    query = {"role": "student"}
+    if term:
+        rx = {"$regex": re.escape(term), "$options": "i"}
+        query["$or"] = [{"name": rx}, {"student_id": rx}, {"email": rx}]
+    docs = await db.users.find(
+        query,
+        {"_id": 0, "id": 1, "student_id": 1, "name": 1, "photo": 1, "course_id": 1, "class_level": 1},
+    ).sort("name", 1).to_list(12)
+    return docs
 
 
 def _percentage(score: float, total: float) -> float:
@@ -173,13 +238,15 @@ async def list_public_scorecards(course_id: str = ""):
         winners = by_course.get(cid, [])
         if not winners:
             winners = await _compute_course_toppers_from_tests(cid)
+        winners = sorted(winners, key=lambda x: int(x.get("rank", 99)))[:3]
+        winners = await _enrich_with_photos(winners)
         result.append({
             "course_id": cid,
             "course_title": c.get("title", ""),
             "class_level": c.get("class_level", ""),
             "category": c.get("category", ""),
             "source": "manual" if cid in by_course else ("tests" if winners else "empty"),
-            "winners": sorted(winners, key=lambda x: int(x.get("rank", 99)))[:3],
+            "winners": winners,
         })
     return result
 
@@ -199,13 +266,15 @@ async def my_scorecards(user=Depends(approved_student_only)):
         winners = by_course.get(c_id, [])
         if not winners:
             winners = await _compute_course_toppers_from_tests(c_id)
+        winners = sorted(winners, key=lambda x: int(x.get("rank", 99)))[:3]
+        winners = await _enrich_with_photos(winners)
         out.append({
             "course_id": c_id,
             "course_title": c.get("title", ""),
             "class_level": c.get("class_level", ""),
             "is_my_course": c_id == cid,
             "source": "manual" if c_id in by_course else ("tests" if winners else "empty"),
-            "winners": sorted(winners, key=lambda x: int(x.get("rank", 99)))[:3],
+            "winners": winners,
         })
     # Put student's own course first
     out.sort(key=lambda x: (0 if x["is_my_course"] else 1))
@@ -217,7 +286,7 @@ async def admin_scorecards(user=Depends(staff_only)):
     if not (user.get("role") == "super_admin" or has(user, "manage_tests", "manage_students")):
         raise HTTPException(403, "No permission")
     entries = await db.scorecards.find({}, {"_id": 0}).sort([("course_id", 1), ("rank", 1)]).to_list(1000)
-    return entries
+    return await _enrich_with_photos(entries)
 
 
 @router.post("/scorecards")
@@ -228,6 +297,13 @@ async def create_scorecard(body: ScorecardIn, user=Depends(staff_only)):
     if not course:
         raise HTTPException(404, "Course not found")
     doc = sanitize(body.model_dump())
+    stu = await _find_student_for_scorecard(body.student_id or "", body.student_code or "", body.student_name or "")
+    if stu:
+        doc["student_id"] = stu["id"]
+        if not doc.get("student_code") and stu.get("student_id"):
+            doc["student_code"] = stu["student_id"]
+        if not doc.get("photo") and stu.get("photo"):
+            doc["photo"] = stu["photo"]
     doc.update({
         "id": new_id(),
         "course_title": course.get("title", ""),
@@ -249,6 +325,13 @@ async def update_scorecard(sid: str, body: ScorecardIn, user=Depends(staff_only)
     if not course:
         raise HTTPException(404, "Course not found")
     doc = sanitize(body.model_dump())
+    stu = await _find_student_for_scorecard(body.student_id or "", body.student_code or "", body.student_name or "")
+    if stu:
+        doc["student_id"] = stu["id"]
+        if not doc.get("student_code") and stu.get("student_id"):
+            doc["student_code"] = stu["student_id"]
+        if not doc.get("photo") and stu.get("photo"):
+            doc["photo"] = stu["photo"]
     doc.update({
         "course_title": course.get("title", ""),
         "percentage": _percentage(float(body.score), float(body.total)),
@@ -285,19 +368,21 @@ async def auto_generate_scorecards(course_id: str, user=Depends(staff_only)):
     await db.scorecards.delete_many({"course_id": course_id, "auto_generated": True})
     created = []
     for item in top3:
+        stu = await _find_student_for_scorecard(item.get("student_id") or "", item.get("student_code") or "", item.get("student_name") or "")
         doc = {
             "id": new_id(),
             "course_id": course_id,
             "course_title": course.get("title", ""),
             "rank": item["rank"],
+            "student_id": stu["id"] if stu else item.get("student_id", ""),
             "student_name": item["student_name"],
-            "student_code": item["student_code"],
+            "student_code": item["student_code"] or (stu.get("student_id", "") if stu else ""),
             "exam_title": item["exam_title"],
             "score": item["score"],
             "total": item["total"],
             "percentage": item["percentage"],
             "remarks": "Auto-ranked from published tests",
-            "photo": "",
+            "photo": (stu.get("photo", "") if stu else ""),
             "published": True,
             "auto_generated": True,
             "created_at": now(),
