@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
 import axios from "axios";
 import {
   Eye,
@@ -20,6 +21,26 @@ import {
 import { toast } from "sonner";
 import { api, BACKEND, errMsg, fileUrl, fmtDate } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
+
+function Avatar({ photo, name, size = "w-8 h-8", ring = "border-slate-300" }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [photo]);
+  if (photo && !failed) {
+    return (
+      <img
+        src={fileUrl(photo)}
+        alt=""
+        onError={() => setFailed(true)}
+        className={`${size} rounded-full object-cover border ${ring} shrink-0`}
+      />
+    );
+  }
+  return (
+    <span className={`${size} rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold shrink-0`}>
+      {(name || "U").slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
 
 function statusMeta(u) {
   const st = (u.approval_status || (u.active === false ? "SUSPENDED" : "APPROVED")).toUpperCase();
@@ -91,7 +112,7 @@ function EmbeddedAccessRoom({ session, onClose, onFullOpen }) {
   if (minimized) {
     return (
       <div
-        className="fixed bottom-4 right-4 z-[90] bg-[#0f172a] text-white border border-[#D4AF37]/60 rounded-xl shadow-2xl px-4 py-2.5 flex items-center gap-3"
+        className="fixed bottom-4 right-4 z-[990] bg-[#0f172a] text-white border border-[#D4AF37]/60 rounded-xl shadow-2xl px-4 py-2.5 flex items-center gap-3"
         data-testid="master-access-room-minimized"
       >
         <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
@@ -118,19 +139,13 @@ function EmbeddedAccessRoom({ session, onClose, onFullOpen }) {
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-[90] w-[min(94vw,660px)] h-[min(78vh,620px)] bg-white text-[#0f172a] border-2 border-[#0f766e] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+      className="fixed bottom-4 right-4 z-[990] w-[min(94vw,660px)] h-[min(78vh,620px)] bg-white text-[#0f172a] border-2 border-[#0f766e] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
       data-testid="master-access-room"
     >
       {/* Header */}
       <div className="bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
-          {target.photo ? (
-            <img src={fileUrl(target.photo)} alt="" className="w-9 h-9 rounded-full object-cover border border-[#D4AF37]" />
-          ) : (
-            <div className="w-9 h-9 rounded-full bg-[#1e293b] border border-[#D4AF37]/60 flex items-center justify-center font-bold text-[#D4AF37] shrink-0">
-              {(target.name || "U").slice(0, 1).toUpperCase()}
-            </div>
-          )}
+          <Avatar photo={target.photo} name={target.name} size="w-9 h-9" ring="border-[#D4AF37]" />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <p className="text-sm font-semibold truncate">{target.name}</p>
@@ -420,13 +435,14 @@ export default function MasterAccessPanel({ user }) {
         <Eye size={14} /> Master Access
       </button>
 
-      {open && (
-        <div className="fixed inset-0 z-[100] bg-black/55 flex items-center justify-center p-4" onClick={() => setOpen(false)}>
-          <div
-            className="w-full max-w-2xl bg-white text-[#0f172a] border border-slate-300 rounded-2xl p-5 space-y-4 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-            data-testid="master-access-modal"
-          >
+      {open &&
+        createPortal(
+          <div className="fixed inset-0 z-[1000] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4" onClick={() => setOpen(false)}>
+            <div
+              className="w-full max-w-2xl max-h-[88vh] flex flex-col bg-white text-[#0f172a] border border-slate-300 rounded-2xl p-5 space-y-4 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+              data-testid="master-access-modal"
+            >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold flex items-center gap-2">
@@ -498,13 +514,7 @@ export default function MasterAccessPanel({ user }) {
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        {u.photo ? (
-                          <img src={fileUrl(u.photo)} alt="" className="w-8 h-8 rounded-full object-cover border border-slate-300 shrink-0" />
-                        ) : (
-                          <span className="w-8 h-8 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold shrink-0">
-                            {(u.name || "U").slice(0, 1).toUpperCase()}
-                          </span>
-                        )}
+                        <Avatar photo={u.photo} name={u.name} size="w-8 h-8" ring="border-slate-300" />
                         <div className="min-w-0">
                           <span className="block font-medium text-slate-900 truncate">{u.name}</span>
                           <span className="block text-[11px] text-slate-500 truncate">
@@ -546,17 +556,20 @@ export default function MasterAccessPanel({ user }) {
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
 
-      {roomSession && (
-        <EmbeddedAccessRoom
-          session={roomSession}
-          onClose={() => setRoomSession(null)}
-          onFullOpen={openFullPortal}
-        />
-      )}
+      {roomSession &&
+        createPortal(
+          <EmbeddedAccessRoom
+            session={roomSession}
+            onClose={() => setRoomSession(null)}
+            onFullOpen={openFullPortal}
+          />,
+          document.body
+        )}
     </>
   );
 }
