@@ -32,13 +32,15 @@ export default function AppDownloadSection({ settings = {}, compact = false }) {
     return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
   }, []);
 
+  const DEFAULT_APK_URL =
+    "https://github.com/debbarmasonali24-glitch/MATH-EMPIRE-2026/releases/latest/download/MathEmpire-Student.apk";
   const legacy = settings.appDownload || {};
   const merged = {
     enabled: appCfg?.enabled !== false,
     app_name: appCfg?.app_name || "Math Empire Student App",
     version: appCfg?.version || "1.0.0",
     file_size: appCfg?.file_size || "",
-    apk_url: appCfg?.apk_url || legacy.apkUrl || "",
+    apk_url: appCfg?.apk_url || legacy.apkUrl || DEFAULT_APK_URL,
     play_store_url: appCfg?.play_store_url || legacy.playStoreUrl || "",
     release_notes:
       appCfg?.release_notes ||
@@ -93,7 +95,7 @@ export default function AppDownloadSection({ settings = {}, compact = false }) {
         </div>
         <div className="flex flex-wrap gap-3">
           {apkUrl ? (
-            <a href={apkUrl} target="_blank" rel="noopener noreferrer" className="me-btn !py-2.5 !px-5 text-sm" data-testid="student-apk-btn">
+            <a href={apkUrl} download="MathEmpire-Student.apk" className="me-btn !py-2.5 !px-5 text-sm" data-testid="student-apk-btn">
               <Download size={16} /> Download Android APK
             </a>
           ) : (
@@ -153,9 +155,8 @@ export default function AppDownloadSection({ settings = {}, compact = false }) {
               {apkUrl ? (
                 <a
                   href={apkUrl}
+                  download="MathEmpire-Student.apk"
                   className="me-btn"
-                  target="_blank"
-                  rel="noopener noreferrer"
                   data-testid="app-apk-download"
                 >
                   <Download size={18} /> Download Android APK

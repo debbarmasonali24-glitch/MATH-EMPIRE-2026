@@ -27,7 +27,7 @@ DEFAULT_APP_SETTINGS = {
     "app_name": "Math Empire Student App",
     "version": "1.0.0",
     "file_size": "",
-    "apk_url": "",
+    "apk_url": "https://github.com/debbarmasonali24-glitch/MATH-EMPIRE-2026/releases/latest/download/MathEmpire-Student.apk",
     "play_store_url": "",
     "release_notes": "Official Math Empire Student Portal mobile app with Face Unlock, Course Scorecards (1st/2nd/3rd), Online Tests, Study Materials, and instant notifications.",
     "force_update": False,
