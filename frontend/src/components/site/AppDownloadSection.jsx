@@ -121,7 +121,7 @@ export default function AppDownloadSection({ settings = {}, compact = false }) {
   }
 
   return (
-    <section id="download-app" className="relative overflow-hidden py-20 md:py-24 border-t border-[#D4AF37]/15" data-testid="public-app-download">
+    <section id="download-app" className="relative overflow-hidden py-20 md:py-24 scroll-mt-24 border-t border-[#D4AF37]/15" data-testid="public-app-download">
       <div className="absolute inset-0 me-hero-glow pointer-events-none opacity-60" />
       <div className="relative max-w-[1200px] mx-auto px-6 md:px-10">
         {merged.live_announcement && (
@@ -167,7 +167,7 @@ export default function AppDownloadSection({ settings = {}, compact = false }) {
                   className="me-btn"
                   data-testid="app-apk-coming-soon"
                 >
-                  <Download size={18} /> {installPrompt ? "Install Student App" : "APK Coming Soon · Install Web App"}
+                  <Download size={18} /> {installPrompt ? "Install Student App" : "Install Web App (Android / iOS)"}
                 </button>
               )}
               {playStoreUrl ? (

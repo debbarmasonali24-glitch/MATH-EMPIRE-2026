@@ -93,7 +93,7 @@ export default function App() {
 />
           </Routes>
         </HashRouter>
-        <Toaster richColors position="top-right" theme="dark" />
+        <Toaster richColors position="bottom-right" theme="dark" />
       </SiteProvider>
     </AuthProvider>
   );
