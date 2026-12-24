@@ -17,150 +17,12 @@ import NotificationsPage from "./NotificationsPage";
 import { Logs, Backup } from "./Logs";
 import Designer from "./Designer";
 import AppControl, { ScorecardsAdmin } from "./AppControl";
+import MasterAccessPanel from "../../components/dash/MasterAccessPanel";
 import { PasswordForm } from "../ChangePassword";
 import { PageTitle, Panel } from "../../components/dash/ui";
 import { toast } from "sonner";
 import "./DashboardClassic.css";
 import { api, errMsg, fileUrl } from "../../lib/api";
-
-
-function MasterAccessControl({ user }) {
-  const { enterMasterAccess, exitMasterAccess } = useAuth();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [items, setItems] = useState([]);
-  const [selected, setSelected] = useState(null);
-  const [code, setCode] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  const searchUsers = async () => {
-    setLoading(true);
-    try {
-      const { data } = await api.get("/users", { params: { q: query.trim() } });
-      setItems((data || []).filter((u) => u.active !== false && u.id !== user.id));
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const enter = async () => {
-    if (!selected || !code.trim()) {
-      toast.error("Select an account and enter the Master Code.");
-      return;
-    }
-    setBusy(true);
-    try {
-      await enterMasterAccess(selected.id, code);
-      toast.success("Master Access enabled.");
-      window.location.hash = selected.role === "student" ? "#/student" : "#/dashboard";
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (user._master_access) {
-    return (
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-xs px-3 py-2 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 flex items-center gap-2">
-          <ShieldAlert size={14} /> Master Access active · Temporary session
-        </span>
-        <button
-          onClick={exitMasterAccess}
-          className="text-xs px-3 py-2 rounded border border-amber-500/50 text-amber-200 hover:bg-amber-500/10 flex items-center gap-2"
-        >
-          <ArrowLeft size={14} /> Exit Master Access
-        </button>
-      </div>
-    );
-  }
-
-  if (user.role !== "super_admin") return null;
-
-  return (
-    <>
-      <button
-        onClick={() => { setOpen(true); setItems([]); setSelected(null); setCode(""); }}
-        className="text-xs px-3 py-2 rounded border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 flex items-center gap-2"
-        data-testid="master-access-open"
-      >
-        <Eye size={14} /> Master Access
-      </button>
-
-      {open && (
-        <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4">
-          <div className="w-full max-w-xl bg-[#1C2541] border border-[#39476d] rounded-lg p-5 space-y-4 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg text-[#FFFFF0] font-semibold">Master Access</h2>
-                <p className="text-xs text-[#9AA3B8] mt-1">Find an account and temporarily enter it without its password.</p>
-              </div>
-              <button onClick={() => setOpen(false)} className="text-[#9AA3B8] hover:text-white">✕</button>
-            </div>
-
-            <div className="flex gap-2">
-              <input
-                className="flex-1 min-w-0 bg-[#0B132B] border border-[#39476d] rounded px-3 py-2 text-sm text-white"
-                placeholder="Search name, email or Student ID"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") searchUsers(); }}
-              />
-              <button onClick={searchUsers} disabled={loading} className="px-4 py-2 rounded bg-[#D4AF37] text-[#0B132B] text-sm font-semibold disabled:opacity-50">
-                <Search size={15} />
-              </button>
-            </div>
-
-            <div className="max-h-56 overflow-y-auto space-y-2">
-              {loading && <p className="text-sm text-[#9AA3B8]">Searching accounts…</p>}
-              {!loading && items.length === 0 && <p className="text-xs text-[#9AA3B8]">Search to display matching active accounts.</p>}
-              {items.map((u) => (
-                <button
-                  key={u.id}
-                  onClick={() => setSelected(u)}
-                  className={`w-full text-left p-3 rounded border text-sm ${
-                    selected?.id === u.id
-                      ? "border-[#D4AF37] bg-[#D4AF37]/10"
-                      : "border-[#39476d] hover:bg-white/5"
-                  }`}
-                >
-                  <span className="block text-[#FFFFF0]">{u.name}</span>
-                  <span className="block text-xs text-[#9AA3B8]">{u.email || u.student_id || u.id} · {u.role_name || u.role}</span>
-                </button>
-              ))}
-            </div>
-
-            {selected && (
-              <div className="space-y-2 border-t border-[#39476d] pt-3">
-                <p className="text-sm text-[#D4AF37]">Selected: {selected.name} ({selected.role_name || selected.role})</p>
-                <input
-                  type="password"
-                  autoComplete="off"
-                  className="w-full bg-[#0B132B] border border-[#39476d] rounded px-3 py-2 text-sm text-white"
-                  placeholder="Enter your Master Code"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                />
-                <button
-                  onClick={enter}
-                  disabled={busy || !code.trim()}
-                  className="w-full px-4 py-2 rounded bg-[#D4AF37] text-[#0B132B] text-sm font-semibold disabled:opacity-50"
-                >
-                  {busy ? "Entering account…" : "Enter Selected Account"}
-                </button>
-              </div>
-            )}
-            <p className="text-[11px] text-[#9AA3B8]">Access expires after 30 minutes. Master Access is recorded in Activity Logs.</p>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
 
 const ICONS = { courses: GraduationCap, videos: Video, questionPapers: FileText, materials: FolderOpen, gallery: Image, toppers: Trophy, achievers: Trophy, achievements: Award, books: Library, testimonials: Quote };
 
@@ -378,7 +240,7 @@ export default function Dashboard() {
           <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu" data-testid="dash-menu-toggle"><Menu /></button>
           <p className="hidden lg:block text-xs uppercase tracking-[0.25em] text-[#9AA3B8]">{PANEL_NAMES[user.role] || `${user.role_name} Panel`}</p>
           <div className="flex items-center gap-3">
-            <MasterAccessControl user={user} />
+            <MasterAccessPanel user={user} />
             <Link to="/" target="_blank" rel="noreferrer" className="text-xs text-[#9AA3B8] hover:text-[#D4AF37] flex items-center gap-1"><ExternalLink size={13} /> View website</Link>
             <NotificationBell />
           </div>

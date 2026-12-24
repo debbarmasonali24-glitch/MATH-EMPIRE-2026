@@ -97,7 +97,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthCtx.Provider value={{
-      user, login, logout, refresh, can,
+      user, setUser, login, logout, refresh, can,
       enterMasterAccess, exitMasterAccess
     }}>
       {children}

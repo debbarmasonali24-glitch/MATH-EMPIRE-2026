@@ -38,7 +38,7 @@ const useGet = (url) => {
 
 function Profile() {
   const [p, reloadProfile] = useGet("/my/profile");
-  const { setUser } = useAuth();
+  const { setUser, refresh } = useAuth();
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   const onPhotoChange = async (e) => {
@@ -58,7 +58,11 @@ function Profile() {
       const fd = new FormData();
       fd.append("file", file);
       const { data } = await api.post("/my/photo", fd);
-      setUser((prev) => (prev ? { ...prev, photo: data.photo } : prev));
+      if (typeof setUser === "function") {
+        setUser((prev) => (prev ? { ...prev, photo: data.photo } : prev));
+      } else if (typeof refresh === "function") {
+        await refresh();
+      }
       toast.success("Profile photo uploaded and linked to your Scorecards!");
       reloadProfile();
     } catch (er) {
