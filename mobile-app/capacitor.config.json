@@ -1,0 +1,28 @@
+{
+  "appId": "com.mathempire.student",
+  "appName": "Math Empire",
+  "webDir": "../frontend/build",
+  "server": {
+    "url": "https://math-empire-2026-4.onrender.com/#/student",
+    "cleartext": false,
+    "allowNavigation": [
+      "*.onrender.com",
+      "*.vercel.app",
+      "*.youtube.com",
+      "wa.me"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0e2433"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1800,
+      "backgroundColor": "#09111e",
+      "androidScaleType": "CENTER_INSIDE",
+      "showSpinner": true,
+      "spinnerColor": "#d4af37"
+    }
+  }
+}

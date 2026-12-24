@@ -4,6 +4,7 @@ import { Menu, X, MessageCircle } from "lucide-react";
 import { useSite, themeVars } from "../../lib/site";
 import { useAuth } from "../../lib/auth";
 import { fileUrl, waLink } from "../../lib/api";
+import LogoLoader from "../LogoLoader";
 import "./PublicSiteClassic.css";
 
 export function Logo({ settings, small }) {
@@ -88,7 +89,7 @@ export default function PublicLayout() {
     window.scrollTo(0, 0);
   }, [loc.pathname]);
   if (error) return <div className="min-h-screen flex items-center justify-center" data-testid="site-error">Unable to load the website. Please refresh.</div>;
-  if (!site) return <div className="min-h-screen flex items-center justify-center font-display text-3xl text-[#D4AF37] animate-pulse" data-testid="site-loading">Σ</div>;
+  if (!site) return <LogoLoader text="Preparing Math Empire…" />;
   const s = site.settings;
   return (
     <div style={{ ...themeVars(s.theme), background: "var(--me-navy)", color: "var(--me-text)", fontFamily: "var(--me-body-font)" }} className="me-public-site min-h-screen">

@@ -1,0 +1,19 @@
+{
+  "name": "math-empire-student-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Math Empire Student Portal Android App (Capacitor wrapper connected to live backend)",
+  "scripts": {
+    "cap:add:android": "cap add android",
+    "cap:sync": "cap sync android",
+    "cap:open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/splash-screen": "^6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}

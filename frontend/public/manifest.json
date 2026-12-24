@@ -1,0 +1,24 @@
+{
+  "short_name": "Math Empire",
+  "name": "Math Empire Student Portal",
+  "description": "Official Math Empire Student App — Classes VIII–XII, Boards, Olympiad & JEE.",
+  "icons": [
+    {
+      "src": "./brand/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./brand/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "./#/student",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0e2433",
+  "background_color": "#09111e"
+}

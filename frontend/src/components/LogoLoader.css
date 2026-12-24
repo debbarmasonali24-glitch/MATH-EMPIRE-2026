@@ -1,0 +1,95 @@
+.me-loader-screen {
+  min-height: 100vh;
+  width: 100%;
+  background: radial-gradient(circle at center, #132238 0%, #09111e 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+}
+
+.me-loader-inline {
+  width: 100%;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.me-loader-core {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.me-loader-ring {
+  position: absolute;
+  border-radius: 9999px;
+  border: 2.5px solid transparent;
+}
+
+.me-loader-ring-outer {
+  inset: 0;
+  border-top-color: #d4af37;
+  border-right-color: rgba(212, 175, 55, 0.35);
+  animation: me-spin-cw 1.35s linear infinite;
+}
+
+.me-loader-ring-inner {
+  inset: 10px;
+  border-bottom-color: #5eead4;
+  border-left-color: rgba(94, 234, 212, 0.35);
+  animation: me-spin-ccw 1.05s linear infinite;
+}
+
+.me-loader-logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border-radius: 9999px;
+  animation: me-logo-pulse 1.8s ease-in-out infinite;
+  filter: drop-shadow(0 0 14px rgba(212, 175, 55, 0.45));
+}
+
+.me-loader-title {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 1.15rem;
+  letter-spacing: 0.28em;
+  color: #f8fafc;
+  margin: 0;
+}
+
+.me-loader-sub {
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #d4af37;
+  margin: 0;
+  animation: me-text-fade 1.6s ease-in-out infinite;
+}
+
+@keyframes me-spin-cw {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes me-spin-ccw {
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes me-logo-pulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.9; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+@keyframes me-text-fade {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}

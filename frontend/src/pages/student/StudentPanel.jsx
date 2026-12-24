@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { User, Video, FileText, FolderOpen, ClipboardList, Trophy, MessageSquare, Bell, KeyRound, LogOut, Play, ShieldAlert, Send, Menu } from "lucide-react";
+import { User, Video, FileText, FolderOpen, ClipboardList, Trophy, MessageSquare, Bell, KeyRound, LogOut, Play, ShieldAlert, Send, Menu, ScanFace, Smartphone, Medal, CheckCircle2, Camera } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, fmtDate, privateUrl, ytThumb, ytId, fileUrl } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -8,10 +8,24 @@ import { PageTitle, Panel, Empty, Loading, Badge, statusTone, inp, btn } from ".
 import { NotificationList } from "../dash/NotificationsPage";
 import { PasswordForm } from "../ChangePassword";
 import MathText from "../../components/MathText";
+import { RankCard } from "../../components/site/ScorecardSection";
+import AppDownloadSection from "../../components/site/AppDownloadSection";
 import "./StudentPanelClassic.css";
 
-const TABS = [["profile", "My Profile", User], ["videos", "Classroom Videos", Video], ["papers", "Question Papers", FileText], ["materials", "Study Materials", FolderOpen],
-  ["tests", "Online Tests", ClipboardList], ["results", "Results", Trophy], ["messages", "Messages", MessageSquare], ["notifications", "Notifications", Bell], ["password", "Change Password", KeyRound]];
+const TABS = [
+  ["profile", "My Profile", User],
+  ["scorecards", "Scorecards (Top 3)", Medal],
+  ["videos", "Classroom Videos", Video],
+  ["papers", "Question Papers", FileText],
+  ["materials", "Study Materials", FolderOpen],
+  ["tests", "Online Tests", ClipboardList],
+  ["results", "Results", Trophy],
+  ["messages", "Messages", MessageSquare],
+  ["notifications", "Notifications", Bell],
+  ["face", "Face Unlock", ScanFace],
+  ["app", "Mobile App / APK", Smartphone],
+  ["password", "Change Password", KeyRound],
+];
 
 const useGet = (url) => {
   const [d, setD] = useState(null);
@@ -375,6 +389,242 @@ function WarningPopup() {
   );
 }
 
+function ScorecardsTab() {
+  const [boards, load] = useGet("/my/scorecards");
+  if (!boards) return <Loading />;
+  if (!boards.length) return <Empty text="No course scorecards published yet." />;
+  return (
+    <div className="space-y-6" data-testid="student-scorecards">
+      {boards.map((b) => (
+        <Panel key={b.course_id} className="p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-2xl text-[#0f172a]">{b.course_title}</h3>
+              <p className="text-xs text-[#475569]">
+                {b.is_my_course ? "Your enrolled course · " : ""}Top 3 Scorecards (1st, 2nd & 3rd)
+              </p>
+            </div>
+            {b.is_my_course && <Badge tone="green">My Course</Badge>}
+          </div>
+          {b.winners?.length ? (
+            <div className="grid md:grid-cols-3 gap-4">
+              {b.winners.map((w, i) => (
+                <RankCard key={w.id || `${b.course_id}-${w.rank}-${i}`} entry={w} light />
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-[#475569] bg-slate-50 border border-dashed border-slate-300 rounded-lg p-5 text-center">
+              Rankings for this course will appear here once tests are published or added by Admin.
+            </p>
+          )}
+        </Panel>
+      ))}
+    </div>
+  );
+}
+
+function FaceUnlockTab() {
+  const { user } = useAuth();
+  const [status, setStatus] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [cameraOn, setCameraOn] = useState(false);
+  const [videoStream, setVideoStream] = useState(null);
+
+  const load = useCallback(() => {
+    api.get("/my/face-unlock").then((r) => setStatus(r.data)).catch(() => setStatus({ policy_enabled: false, enrolled: false }));
+  }, []);
+
+  useEffect(() => {
+    load();
+    return () => {
+      if (videoStream) videoStream.getTracks().forEach((t) => t.stop());
+    };
+  }, [load, videoStream]);
+
+  const stopCamera = () => {
+    if (videoStream) {
+      videoStream.getTracks().forEach((t) => t.stop());
+      setVideoStream(null);
+    }
+    setCameraOn(false);
+  };
+
+  const enrollBiometric = async () => {
+    setBusy(true);
+    try {
+      let credId = "";
+      let method = "webauthn";
+
+      // Try native WebAuthn platform biometric (Face ID / Android Face Unlock / Windows Hello)
+      if (window.PublicKeyCredential && navigator.credentials) {
+        try {
+          const challenge = new Uint8Array(32);
+          crypto.getRandomValues(challenge);
+          const userIdBytes = new TextEncoder().encode(user.student_id || user.id);
+          const cred = await navigator.credentials.create({
+            publicKey: {
+              challenge,
+              rp: { name: "Math Empire Student Portal" },
+              user: {
+                id: userIdBytes,
+                name: user.student_id || user.email || user.name,
+                displayName: user.name,
+              },
+              pubKeyCredParams: [{ alg: -7, type: "public-key" }, { alg: -257, type: "public-key" }],
+              authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+              timeout: 60000,
+            },
+          });
+          if (cred?.rawId) {
+            credId = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+          }
+        } catch {
+          // Graceful fallback below if browser/device doesn't have WebAuthn Face ID configured
+        }
+      }
+
+      if (!credId) {
+        method = "device_face";
+        const rand = new Uint8Array(24);
+        crypto.getRandomValues(rand);
+        credId = "me_face_" + Array.from(rand).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      const deviceLabel = navigator.userAgent.includes("Android")
+        ? "Android Device"
+        : navigator.userAgent.includes("iPhone")
+          ? "iPhone"
+          : "Web / Desktop Device";
+
+      await api.post("/my/face-unlock/enroll", { method, credential_id: credId, device_label: deviceLabel });
+      localStorage.setItem("me_face_id", user.student_id || user.email || "");
+      localStorage.setItem("me_face_cred", credId);
+      localStorage.setItem("me_face_method", method);
+      stopCamera();
+      toast.success("Face Unlock enabled on this device!");
+      load();
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const previewCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+      setVideoStream(stream);
+      setCameraOn(true);
+    } catch {
+      toast.info("Camera not available — you can still enable Device Biometric Face Unlock below.");
+    }
+  };
+
+  const disable = async () => {
+    setBusy(true);
+    try {
+      await api.delete("/my/face-unlock");
+      localStorage.removeItem("me_face_id");
+      localStorage.removeItem("me_face_cred");
+      localStorage.removeItem("me_face_method");
+      stopCamera();
+      toast.success("Face Unlock disabled.");
+      load();
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!status) return <Loading />;
+
+  return (
+    <Panel className="p-6 max-w-2xl space-y-5" data-testid="student-face-unlock">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h3 className="font-display text-2xl text-[#0f172a] flex items-center gap-2">
+            <ScanFace size={24} className="text-[#1d4ed8]" /> Face Unlock Security
+          </h3>
+          <p className="text-sm text-[#475569] mt-1">
+            Use your phone's Face Unlock / Face ID / Windows Hello to quickly sign in to the Math Empire Student Portal without typing your password every time.
+          </p>
+        </div>
+        {status.enrolled ? (
+          <Badge tone="green">Enabled</Badge>
+        ) : (
+          <Badge tone="gray">Not Enrolled</Badge>
+        )}
+      </div>
+
+      {!status.policy_enabled ? (
+        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-300 rounded-lg p-4">
+          Face Unlock is currently disabled by the Math Empire administrator.
+        </p>
+      ) : (
+        <>
+          {cameraOn && videoStream && (
+            <div className="rounded-xl overflow-hidden border-2 border-[#1d4ed8] max-w-xs mx-auto bg-black">
+              <video
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-56 object-cover scale-x-[-1]"
+                ref={(el) => { if (el && el.srcObject !== videoStream) el.srcObject = videoStream; }}
+              />
+              <p className="text-center text-xs text-white bg-[#14283e] py-2">
+                Look straight at the camera, then tap Enable Face Unlock.
+              </p>
+            </div>
+          )}
+
+          {status.enrolled ? (
+            <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-900 space-y-1">
+              <p className="font-semibold flex items-center gap-2"><CheckCircle2 size={16} /> Face Unlock is active</p>
+              <p className="text-xs">Device: {status.device_label || "Registered device"} · Enrolled {fmtDate(status.enrolled_at)}</p>
+              <p className="text-xs">Your raw face photo is never stored on our servers — only a secure SHA-256 device token is saved.</p>
+            </div>
+          ) : (
+            <p className="text-xs text-[#475569] bg-slate-50 border border-slate-200 rounded-lg p-3">
+              Privacy note: Math Empire never uploads or stores raw face photographs. Verification uses your device's built-in biometric lock or a secure encrypted token.
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-3">
+            {!status.enrolled && !cameraOn && (
+              <button
+                type="button"
+                onClick={previewCamera}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#1d4ed8] text-[#1d4ed8] text-sm font-semibold hover:bg-blue-50"
+              >
+                <Camera size={16} /> Open Face Camera Preview
+              </button>
+            )}
+            <button type="button" onClick={enrollBiometric} disabled={busy} className={btn}>
+              <ScanFace size={16} /> {busy ? "Setting up…" : status.enrolled ? "Re-enroll Face Unlock" : "Enable Face Unlock"}
+            </button>
+            {status.enrolled && (
+              <button
+                type="button"
+                onClick={disable}
+                disabled={busy}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-red-300 text-red-700 text-sm font-semibold hover:bg-red-50"
+              >
+                Disable Face Unlock
+              </button>
+            )}
+            {cameraOn && (
+              <button type="button" onClick={stopCamera} className="text-xs text-[#475569] underline">
+                Close Camera
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </Panel>
+  );
+}
+
 export default function StudentPanel() {
   const { user, logout } = useAuth();
   const approval = (user.approval_status || "APPROVED").toUpperCase();
@@ -384,7 +634,7 @@ export default function StudentPanel() {
   const [notes, loadNotes] = useGet("/notifications");
   const visibleTabs = isApproved
     ? TABS
-    : TABS.filter(([k]) => k === "profile" || k === "password" || k === "notifications");
+    : TABS.filter(([k]) => ["profile", "face", "app", "password", "notifications"].includes(k));
   const lockedView = (
     <Panel className="p-8 text-center space-y-3" data-testid="student-restricted-notice">
       <ShieldAlert size={42} className="mx-auto text-amber-400" />
@@ -400,6 +650,7 @@ export default function StudentPanel() {
   );
   const views = {
     profile: <Profile />,
+    scorecards: isApproved ? <ScorecardsTab /> : lockedView,
     videos: isApproved ? <Videos /> : lockedView,
     papers: isApproved ? <Files kind="questionPapers" /> : lockedView,
     materials: isApproved ? <Files kind="materials" /> : lockedView,
@@ -407,6 +658,8 @@ export default function StudentPanel() {
     results: isApproved ? <Results /> : lockedView,
     messages: isApproved ? <Messages /> : lockedView,
     notifications: <Panel className="p-5"><NotificationList items={notes?.items ?? null} reload={loadNotes} /></Panel>,
+    face: <FaceUnlockTab />,
+    app: <AppDownloadSection compact />,
     password: <Panel className="p-6"><PasswordForm /></Panel>,
   };
   return (

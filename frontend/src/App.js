@@ -16,9 +16,10 @@ import ExamRoom from "./pages/student/ExamRoom";
 import SitePreview from "./pages/SitePreview";
 import MaintenancePage from "./MaintenancePage";
 import MaintenanceGate from "./MaintenanceGate";
+import LogoLoader from "./components/LogoLoader";
 function Guard({ children, student }) {
   const { user } = useAuth();
-  if (user === null) return <div className="min-h-screen flex items-center justify-center text-[#D4AF37] font-display text-4xl animate-pulse">Σ</div>;
+  if (user === null) return <LogoLoader text="Verifying session…" />;
   if (!user) return <Navigate to="/login" replace />;
   if (user.must_change_password) return <Navigate to="/change-password" replace />;
   if (student && user.role !== "student") return <Navigate to="/dashboard" replace />;

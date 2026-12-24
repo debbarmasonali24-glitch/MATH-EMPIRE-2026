@@ -21,6 +21,7 @@ import content_routes  # noqa: E402
 import academic_routes  # noqa: E402
 import site_routes  # noqa: E402
 import maintenance_routes
+import app_routes  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -235,7 +236,8 @@ for r in (
     content_routes,
     academic_routes,
     site_routes,
-    maintenance_routes
+    maintenance_routes,
+    app_routes
 ):
     app.include_router(r.router)
 

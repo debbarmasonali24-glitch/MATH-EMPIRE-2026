@@ -1,0 +1,387 @@
+import hashlib
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from core import (
+    db,
+    get_user,
+    student_only,
+    approved_student_only,
+    staff_only,
+    has,
+    log,
+    now,
+    new_id,
+    sanitize,
+    make_token,
+)
+
+router = APIRouter(prefix="/api", tags=["App & Scorecards"])
+
+APP_SETTINGS_ID = "mobile_app_settings"
+
+DEFAULT_APP_SETTINGS = {
+    "enabled": True,
+    "app_name": "Math Empire Student App",
+    "version": "1.0.0",
+    "file_size": "",
+    "apk_url": "",
+    "play_store_url": "",
+    "release_notes": "Official Math Empire Student Portal mobile app with Face Unlock, Course Scorecards (1st/2nd/3rd), Online Tests, Study Materials, and instant notifications.",
+    "force_update": False,
+    "face_unlock_enabled": True,
+    "scorecard_public": True,
+    "pwa_install_enabled": True,
+    "live_announcement": "",
+}
+
+
+# ---------------- App & APK Settings (Admin-controlled) ----------------
+class AppSettingsIn(BaseModel):
+    enabled: bool = True
+    app_name: str = Field(default="Math Empire Student App", max_length=120)
+    version: str = Field(default="1.0.0", max_length=40)
+    file_size: str = Field(default="", max_length=40)
+    apk_url: str = Field(default="", max_length=1000)
+    play_store_url: str = Field(default="", max_length=1000)
+    release_notes: str = Field(default="", max_length=2000)
+    force_update: bool = False
+    face_unlock_enabled: bool = True
+    scorecard_public: bool = True
+    pwa_install_enabled: bool = True
+    live_announcement: str = Field(default="", max_length=500)
+
+
+@router.get("/app/settings")
+async def get_app_settings():
+    doc = await db.settings.find_one({"id": APP_SETTINGS_ID}, {"_id": 0})
+    out = dict(DEFAULT_APP_SETTINGS)
+    if doc:
+        for k in DEFAULT_APP_SETTINGS:
+            if k in doc:
+                out[k] = doc[k]
+        out["updated_at"] = doc.get("updated_at")
+    return out
+
+
+@router.put("/app/settings")
+async def update_app_settings(body: AppSettingsIn, user=Depends(get_user)):
+    if user.get("role") != "super_admin":
+        raise HTTPException(403, "Only Advanced Admin can update App & APK settings.")
+    data = sanitize(body.model_dump())
+    data["apk_url"] = (body.apk_url or "").strip()
+    data["play_store_url"] = (body.play_store_url or "").strip()
+    for url_field in ("apk_url", "play_store_url"):
+        val = data[url_field]
+        if val and not (val.startswith("https://") or val.startswith("http://") or val.startswith("/api/files/")):
+            raise HTTPException(400, f"{url_field} must start with https://, http://, or /api/files/")
+    await db.settings.update_one(
+        {"id": APP_SETTINGS_ID},
+        {"$set": {**data, "id": APP_SETTINGS_ID, "updated_at": now(), "updated_by": user["id"]}},
+        upsert=True,
+    )
+    await log(user, "update_app_settings", f"v{data.get('version')} apk={'set' if data['apk_url'] else 'empty'}")
+    return {"ok": True, **data, "updated_at": now()}
+
+
+# ---------------- Course-wise Scorecard & Top 3 (1st, 2nd, 3rd) ----------------
+class ScorecardIn(BaseModel):
+    course_id: str
+    rank: int = Field(ge=1, le=10)
+    student_name: str = Field(min_length=1, max_length=120)
+    student_code: Optional[str] = ""
+    exam_title: Optional[str] = "Overall Performance"
+    score: float = 0
+    total: float = 100
+    remarks: Optional[str] = ""
+    photo: Optional[str] = ""
+    published: bool = True
+
+
+def _percentage(score: float, total: float) -> float:
+    return round((score / total) * 100, 2) if total and total > 0 else 0.0
+
+
+async def _compute_course_toppers_from_tests(course_id: str):
+    """Aggregate published test submissions for students in a course."""
+    subs = await db.testSubmissions.find(
+        {"course_id": course_id, "results_published": True},
+        {"_id": 0, "student_id": 1, "student_name": 1, "student_code": 1, "score": 1, "total": 1, "test_title": 1},
+    ).to_list(5000)
+    if not subs:
+        return []
+    agg = {}
+    for s in subs:
+        sid = s.get("student_id")
+        if not sid:
+            continue
+        cur = agg.setdefault(
+            sid,
+            {
+                "student_id": sid,
+                "student_name": s.get("student_name") or "Student",
+                "student_code": s.get("student_code") or "",
+                "score": 0.0,
+                "total": 0.0,
+                "tests_count": 0,
+            },
+        )
+        cur["score"] += float(s.get("score") or 0)
+        cur["total"] += float(s.get("total") or 0)
+        cur["tests_count"] += 1
+    ranked = sorted(
+        agg.values(),
+        key=lambda x: (_percentage(x["score"], x["total"]), x["score"]),
+        reverse=True,
+    )
+    out = []
+    for idx, item in enumerate(ranked[:3], start=1):
+        out.append({
+            "rank": idx,
+            "student_id": item["student_id"],
+            "student_name": item["student_name"],
+            "student_code": item["student_code"],
+            "exam_title": f"{item['tests_count']} Published Test(s)",
+            "score": round(item["score"], 2),
+            "total": round(item["total"], 2),
+            "percentage": _percentage(item["score"], item["total"]),
+        })
+    return out
+
+
+@router.get("/scorecards")
+async def list_public_scorecards(course_id: str = ""):
+    app_cfg = await get_app_settings()
+    if not app_cfg.get("scorecard_public", True):
+        return []
+    c_query = {"id": course_id} if course_id else {}
+    courses = await db.courses.find(c_query, {"_id": 0}).sort("order", 1).to_list(100)
+    entries = await db.scorecards.find(
+        {"published": True, **({"course_id": course_id} if course_id else {})},
+        {"_id": 0},
+    ).sort([("rank", 1), ("percentage", -1)]).to_list(1000)
+
+    by_course = {}
+    for e in entries:
+        by_course.setdefault(e["course_id"], []).append(e)
+
+    result = []
+    for c in courses:
+        cid = c["id"]
+        winners = by_course.get(cid, [])
+        if not winners:
+            winners = await _compute_course_toppers_from_tests(cid)
+        result.append({
+            "course_id": cid,
+            "course_title": c.get("title", ""),
+            "class_level": c.get("class_level", ""),
+            "category": c.get("category", ""),
+            "source": "manual" if cid in by_course else ("tests" if winners else "empty"),
+            "winners": sorted(winners, key=lambda x: int(x.get("rank", 99)))[:3],
+        })
+    return result
+
+
+@router.get("/my/scorecards")
+async def my_scorecards(user=Depends(approved_student_only)):
+    cid = user.get("course_id") or ""
+    courses = await db.courses.find({}, {"_id": 0}).sort("order", 1).to_list(100)
+    entries = await db.scorecards.find({"published": True}, {"_id": 0}).sort([("rank", 1)]).to_list(1000)
+    by_course = {}
+    for e in entries:
+        by_course.setdefault(e["course_id"], []).append(e)
+
+    out = []
+    for c in courses:
+        c_id = c["id"]
+        winners = by_course.get(c_id, [])
+        if not winners:
+            winners = await _compute_course_toppers_from_tests(c_id)
+        out.append({
+            "course_id": c_id,
+            "course_title": c.get("title", ""),
+            "class_level": c.get("class_level", ""),
+            "is_my_course": c_id == cid,
+            "source": "manual" if c_id in by_course else ("tests" if winners else "empty"),
+            "winners": sorted(winners, key=lambda x: int(x.get("rank", 99)))[:3],
+        })
+    # Put student's own course first
+    out.sort(key=lambda x: (0 if x["is_my_course"] else 1))
+    return out
+
+
+@router.get("/scorecards/admin")
+async def admin_scorecards(user=Depends(staff_only)):
+    if not (user.get("role") == "super_admin" or has(user, "manage_tests", "manage_students")):
+        raise HTTPException(403, "No permission")
+    entries = await db.scorecards.find({}, {"_id": 0}).sort([("course_id", 1), ("rank", 1)]).to_list(1000)
+    return entries
+
+
+@router.post("/scorecards")
+async def create_scorecard(body: ScorecardIn, user=Depends(staff_only)):
+    if not (user.get("role") == "super_admin" or has(user, "manage_tests", "manage_students")):
+        raise HTTPException(403, "No permission")
+    course = await db.courses.find_one({"id": body.course_id}, {"_id": 0})
+    if not course:
+        raise HTTPException(404, "Course not found")
+    doc = sanitize(body.model_dump())
+    doc.update({
+        "id": new_id(),
+        "course_title": course.get("title", ""),
+        "percentage": _percentage(float(body.score), float(body.total)),
+        "created_at": now(),
+        "created_by": user["id"],
+        "created_by_name": user["name"],
+    })
+    await db.scorecards.insert_one(dict(doc))
+    await log(user, "create_scorecard", f"{course.get('title')} #{body.rank}: {body.student_name}")
+    return doc
+
+
+@router.put("/scorecards/{sid}")
+async def update_scorecard(sid: str, body: ScorecardIn, user=Depends(staff_only)):
+    if not (user.get("role") == "super_admin" or has(user, "manage_tests", "manage_students")):
+        raise HTTPException(403, "No permission")
+    course = await db.courses.find_one({"id": body.course_id}, {"_id": 0})
+    if not course:
+        raise HTTPException(404, "Course not found")
+    doc = sanitize(body.model_dump())
+    doc.update({
+        "course_title": course.get("title", ""),
+        "percentage": _percentage(float(body.score), float(body.total)),
+        "updated_at": now(),
+    })
+    res = await db.scorecards.update_one({"id": sid}, {"$set": doc})
+    if not res.matched_count:
+        raise HTTPException(404, "Scorecard entry not found")
+    await log(user, "update_scorecard", f"{course.get('title')} #{body.rank}: {body.student_name}")
+    return await db.scorecards.find_one({"id": sid}, {"_id": 0})
+
+
+@router.delete("/scorecards/{sid}")
+async def delete_scorecard(sid: str, user=Depends(staff_only)):
+    if not (user.get("role") == "super_admin" or has(user, "manage_tests", "manage_students")):
+        raise HTTPException(403, "No permission")
+    doc = await db.scorecards.find_one_and_delete({"id": sid})
+    if not doc:
+        raise HTTPException(404, "Scorecard entry not found")
+    await log(user, "delete_scorecard", f"{doc.get('course_title')} #{doc.get('rank')}: {doc.get('student_name')}")
+    return {"ok": True}
+
+
+@router.post("/scorecards/auto-generate/{course_id}")
+async def auto_generate_scorecards(course_id: str, user=Depends(staff_only)):
+    if not (user.get("role") == "super_admin" or has(user, "manage_tests", "manage_students")):
+        raise HTTPException(403, "No permission")
+    course = await db.courses.find_one({"id": course_id}, {"_id": 0})
+    if not course:
+        raise HTTPException(404, "Course not found")
+    top3 = await _compute_course_toppers_from_tests(course_id)
+    if not top3:
+        raise HTTPException(400, "No published test submissions found for this course yet.")
+    await db.scorecards.delete_many({"course_id": course_id, "auto_generated": True})
+    created = []
+    for item in top3:
+        doc = {
+            "id": new_id(),
+            "course_id": course_id,
+            "course_title": course.get("title", ""),
+            "rank": item["rank"],
+            "student_name": item["student_name"],
+            "student_code": item["student_code"],
+            "exam_title": item["exam_title"],
+            "score": item["score"],
+            "total": item["total"],
+            "percentage": item["percentage"],
+            "remarks": "Auto-ranked from published tests",
+            "photo": "",
+            "published": True,
+            "auto_generated": True,
+            "created_at": now(),
+            "created_by": user["id"],
+        }
+        await db.scorecards.insert_one(dict(doc))
+        created.append(doc)
+    await log(user, "auto_generate_scorecards", f"{course.get('title')} ({len(created)})")
+    return {"ok": True, "entries": created}
+
+
+# ---------------- Face Unlock / Biometric Lock ----------------
+def _hash_secret(val: str) -> str:
+    return hashlib.sha256(val.encode("utf-8")).hexdigest()
+
+
+class FaceEnrollIn(BaseModel):
+    method: str = Field(default="webauthn")  # "webauthn" or "pin_face"
+    credential_id: str = Field(min_length=4, max_length=512)
+    device_label: Optional[str] = "My Device"
+
+
+class FaceVerifyIn(BaseModel):
+    identifier: str
+    credential_id: str = Field(min_length=4, max_length=512)
+
+
+@router.get("/my/face-unlock")
+async def get_face_unlock_status(user=Depends(student_only)):
+    app_cfg = await get_app_settings()
+    rec = await db.face_unlock.find_one({"user_id": user["id"]}, {"_id": 0, "credential_hash": 0})
+    return {
+        "policy_enabled": bool(app_cfg.get("face_unlock_enabled", True)),
+        "enrolled": bool(rec),
+        "method": rec.get("method") if rec else None,
+        "device_label": rec.get("device_label") if rec else None,
+        "enrolled_at": rec.get("enrolled_at") if rec else None,
+    }
+
+
+@router.post("/my/face-unlock/enroll")
+async def enroll_face_unlock(body: FaceEnrollIn, user=Depends(student_only)):
+    app_cfg = await get_app_settings()
+    if not app_cfg.get("face_unlock_enabled", True):
+        raise HTTPException(403, "Face Unlock is currently disabled by the administrator.")
+    cred_hash = _hash_secret(body.credential_id.strip())
+    await db.face_unlock.update_one(
+        {"user_id": user["id"]},
+        {
+            "$set": {
+                "user_id": user["id"],
+                "method": body.method,
+                "credential_hash": cred_hash,
+                "device_label": sanitize(body.device_label or "My Device"),
+                "enrolled_at": now(),
+            }
+        },
+        upsert=True,
+    )
+    await log(user, "face_unlock_enrolled", f"{body.method} ({body.device_label})")
+    return {"ok": True, "enrolled": True, "method": body.method, "enrolled_at": now()}
+
+
+@router.delete("/my/face-unlock")
+async def disable_face_unlock(user=Depends(student_only)):
+    await db.face_unlock.delete_one({"user_id": user["id"]})
+    await log(user, "face_unlock_disabled", user.get("student_id", ""))
+    return {"ok": True, "enrolled": False}
+
+
+@router.post("/auth/face-unlock-login")
+async def face_unlock_login(body: FaceVerifyIn):
+    from auth_routes import find_by_identifier, public_user
+    app_cfg = await get_app_settings()
+    if not app_cfg.get("face_unlock_enabled", True):
+        raise HTTPException(403, "Face Unlock is currently disabled by the administrator.")
+    user = await find_by_identifier(body.identifier)
+    if not user or not user.get("active", True):
+        raise HTTPException(401, "Account not found or disabled")
+    rec = await db.face_unlock.find_one({"user_id": user["id"]})
+    if not rec:
+        raise HTTPException(404, "Face Unlock is not enrolled for this account.")
+    if rec.get("credential_hash") != _hash_secret(body.credential_id.strip()):
+        raise HTTPException(401, "Face Unlock verification failed.")
+    await db.users.update_one({"id": user["id"]}, {"$set": {"last_login": now()}})
+    await log(user, "face_unlock_login", user.get("student_id") or user.get("email", ""))
+    return {"token": make_token(user["id"]), "user": await public_user(user)}

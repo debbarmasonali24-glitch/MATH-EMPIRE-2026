@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes, Navigate, Link } from "react-router-dom";
 import { LayoutDashboard, FileUser, Users, UsersRound, ShieldCheck, ClipboardList, MessageSquare, Bell, BookOpen, Video, Image, Trophy, Award,
-  Library, Quote, Palette, ScrollText, DatabaseBackup, KeyRound, LogOut, Menu, FileText, FolderOpen, GraduationCap, ExternalLink, Search, Eye, ShieldAlert, ArrowLeft } from "lucide-react";
+  Library, Quote, Palette, ScrollText, DatabaseBackup, KeyRound, LogOut, Menu, FileText, FolderOpen, GraduationCap, ExternalLink, Search, Eye, ShieldAlert, ArrowLeft, Smartphone } from "lucide-react";
 import { useAuth, PANEL_NAMES } from "../../lib/auth";
 import CrudManager from "../../components/dash/CrudManager";
 import { CONTENT } from "../../components/dash/modules";
@@ -16,6 +16,7 @@ import Messages from "./Messages";
 import NotificationsPage from "./NotificationsPage";
 import { Logs, Backup } from "./Logs";
 import Designer from "./Designer";
+import AppControl, { ScorecardsAdmin } from "./AppControl";
 import { PasswordForm } from "../ChangePassword";
 import { PageTitle, Panel } from "../../components/dash/ui";
 import { toast } from "sonner";
@@ -323,6 +324,7 @@ export default function Dashboard() {
     ]],
     ["Academics", [
       ["tests", "Online Tests", ClipboardList, can("manage_tests", "restore_exams")],
+      ["scorecards", "Scorecards (Top 3)", Trophy, sa || can("manage_tests", "manage_students")],
       ...["courses", "videos", "questionPapers", "materials"].map((k) => [k, CONTENT[k].title, ICONS[k], can(CONTENT[k].perm)]),
     ]],
     ["Communication", [
@@ -335,6 +337,7 @@ export default function Dashboard() {
       ["media", "Media Library", Image, can("manage_videos", "manage_gallery", "manage_courses", "manage_toppers", "manage_achievements")],
     ]],
    ["System", [
+  ["app-control", "App & APK Control", Smartphone, sa],
   ["logs", "Activity Logs", ScrollText, can("view_logs")],
   ["backup", "Backup & Recovery", DatabaseBackup, sa],
   ["account", "My Account", KeyRound, true],
@@ -396,6 +399,8 @@ export default function Dashboard() {
             <Route path="roles" element={<Roles />} />
             <Route path="groups" element={<Groups />} />
             <Route path="tests" element={<Tests />} />
+            <Route path="scorecards" element={<ScorecardsAdmin />} />
+            {sa && <Route path="app-control" element={<AppControl />} />}
             <Route path="messages" element={<Messages />} />
             <Route path="notifications" element={<NotificationsPage />} />
             {Object.values(CONTENT).map((c) => <Route key={c.kind} path={c.kind} element={<CrudManager key={c.kind} config={c} />} />)}

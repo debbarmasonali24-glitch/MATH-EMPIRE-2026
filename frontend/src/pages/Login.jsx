@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Loader2, Eye, EyeOff, Copy, Clock } from "lucide-react";
+import { Loader2, Eye, EyeOff, Copy, Clock, ScanFace } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { api, errMsg, fileUrl } from "../lib/api";
 
@@ -59,7 +59,7 @@ const fmtCountdown = (sec) => {
 };
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, refresh } = useAuth();
   const nav = useNavigate();
   const [params] = useSearchParams();
   const [id, setId] = useState("");
@@ -71,6 +71,31 @@ export default function Login() {
   const [newPw, setNewPw] = useState("");
   const [newPw2, setNewPw2] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const savedFaceId = typeof window !== "undefined" ? localStorage.getItem("me_face_id") : "";
+  const savedFaceCred = typeof window !== "undefined" ? localStorage.getItem("me_face_cred") : "";
+
+  const handleFaceUnlockLogin = async () => {
+    const targetId = (id || savedFaceId || "").trim();
+    if (!targetId || !savedFaceCred) {
+      toast.info("Enable Face Unlock from inside Student Portal → Face Unlock first.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data } = await api.post("/auth/face-unlock-login", {
+        identifier: targetId,
+        credential_id: savedFaceCred,
+      });
+      localStorage.setItem("me_token", data.token);
+      await refresh();
+      toast.success("Unlocked with Face Unlock!");
+      nav(data.user?.role === "student" ? "/student" : "/dashboard");
+    } catch (er) {
+      toast.error(errMsg(er));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!tempCode || secondsLeft <= 0) return undefined;
@@ -249,6 +274,18 @@ export default function Login() {
           {busy && <Loader2 size={16} className="animate-spin" />}
           {forgot ? (tempCode ? "Save new password" : "Get temporary code") : "Sign in"}
         </button>
+
+        {!forgot && savedFaceCred && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleFaceUnlockLogin}
+            className="me-btn me-btn-ghost w-full justify-center"
+            data-testid="login-face-unlock-btn"
+          >
+            <ScanFace size={18} /> Unlock with Face ID {savedFaceId ? `(${savedFaceId})` : ""}
+          </button>
+        )}
       </form>
 
       <button
