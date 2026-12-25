@@ -14,6 +14,7 @@ const STATUS_BADGE = {
 
 export default function StudentFeesTab() {
   const [data, setData] = useState(null);
+  const [selectedCourseId, setSelectedCourseId] = useState("");
   const [feeType, setFeeType] = useState("monthly");
   const [amount, setAmount] = useState("");
   const [utr, setUtr] = useState("");
@@ -29,23 +30,39 @@ export default function StudentFeesTab() {
       .get("/my/payments")
       .then((r) => {
         setData(r.data);
-        const s = r.data?.settings || {};
-        setAmount((prev) => prev || String(s.monthly_fee || 1200));
+        const cid = r.data?.student_course?.id || r.data?.courses?.[0]?.id || "";
+        setSelectedCourseId((prev) => prev || cid);
+        const sched = r.data?.course_fee_schedule || r.data?.settings || {};
+        setAmount((prev) => prev || String(sched.monthly_fee || 1200));
       })
       .catch((e) => {
         toast.error(errMsg(e));
-        setData({ wallet_pending_balance: 0, verified_paid_total: 0, zeroed_total: 0, settings: {}, entries: [] });
+        setData({ wallet_pending_balance: 0, verified_paid_total: 0, zeroed_total: 0, settings: {}, courses: [], course_schedules: {}, entries: [] });
       });
   }, []);
 
   useEffect(() => { load(); }, [load]);
 
+  const getSchedule = (cid) =>
+    (data?.course_schedules && cid && data.course_schedules[cid]) ||
+    data?.course_fee_schedule ||
+    data?.settings ||
+    {};
+
+  const onCourseChange = (cid) => {
+    setSelectedCourseId(cid);
+    const sched = getSchedule(cid);
+    if (feeType === "admission") setAmount(String(sched.admission_fee || 1500));
+    else if (feeType === "monthly") setAmount(String(sched.monthly_fee || 1200));
+    else setAmount(String(sched.course_fee || 12000));
+  };
+
   const onFeeTypeChange = (ft) => {
     setFeeType(ft);
-    const s = data?.settings || {};
-    if (ft === "admission") setAmount(String(s.admission_fee || 1500));
-    else if (ft === "monthly") setAmount(String(s.monthly_fee || 1200));
-    else setAmount(String(s.course_fee || 12000));
+    const sched = getSchedule(selectedCourseId);
+    if (ft === "admission") setAmount(String(sched.admission_fee || 1500));
+    else if (ft === "monthly") setAmount(String(sched.monthly_fee || 1200));
+    else setAmount(String(sched.course_fee || 12000));
   };
 
   const uploadProof = async (file, targetPid = null) => {
@@ -76,12 +93,15 @@ export default function StudentFeesTab() {
     if (!Number(amount) || Number(amount) <= 0) return toast.error("Enter a valid fee amount.");
     setSubmitting(true);
     try {
+      const courseObj = (data?.courses || []).find((c) => c.id === selectedCourseId);
       const res = await api.post("/payments/submit", {
         fee_type: feeType,
         amount: Number(amount),
         utr: utr.trim(),
         reported_status: reportedStatus,
         screenshot_url: screenshotUrl,
+        course_id: selectedCourseId,
+        course_title: courseObj?.title || "",
         month_label: feeType === "monthly" ? monthLabel : "",
         remarks,
       });
@@ -172,6 +192,21 @@ export default function StudentFeesTab() {
         <Panel className="p-6">
           <h3 className="font-display text-2xl mb-4 flex items-center gap-2"><Sparkles size={20} className="text-[#0f766e]" /> Submit Payment Proof (AI Checked)</h3>
           <form onSubmit={submit} className="space-y-3">
+            {(data.courses || []).length > 0 && (
+              <label className="text-xs font-medium text-[#475569] block">
+                Course
+                <select className={`${inp} mt-1`} value={selectedCourseId} onChange={(e) => onCourseChange(e.target.value)}>
+                  {data.courses.map((c) => {
+                    const cs = getSchedule(c.id);
+                    return (
+                      <option key={c.id} value={c.id}>
+                        {c.title} (Adm ₹{cs.admission_fee} · Monthly ₹{cs.monthly_fee} · Course ₹{cs.course_fee})
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+            )}
             <div className="grid grid-cols-3 gap-2">
               {[
                 ["admission", "Admission Fee"],

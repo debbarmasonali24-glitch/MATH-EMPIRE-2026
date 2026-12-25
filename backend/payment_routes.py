@@ -31,9 +31,27 @@ DEFAULT_PAYMENT_SETTINGS = {
     "admission_fee": 1500.0,
     "monthly_fee": 1200.0,
     "course_fee": 12000.0,
+    "course_fees": {},  # { course_id: { admission_fee, monthly_fee, course_fee } }
     "instructions": "Scan the UPI QR code or tap Pay via UPI App. Upload your payment screenshot and 12-digit UTR number. If money is deducted but shows Pending/Failed, mark it Pending so it stays protected in your Student Fees Wallet for 24 hours.",
     "enabled": True,
 }
+
+
+def _fee_schedule_for_course(settings: dict, course_id: str = "") -> dict:
+    base = {
+        "admission_fee": float(settings.get("admission_fee") or 0),
+        "monthly_fee": float(settings.get("monthly_fee") or 0),
+        "course_fee": float(settings.get("course_fee") or 0),
+    }
+    cf = (settings.get("course_fees") or {}).get(course_id) if course_id else None
+    if isinstance(cf, dict):
+        for k in ("admission_fee", "monthly_fee", "course_fee"):
+            if cf.get(k) not in (None, ""):
+                try:
+                    base[k] = float(cf[k])
+                except Exception:
+                    pass
+    return base
 
 DEFAULT_FESTIVAL_SETTINGS = {
     "mode": "auto",  # "auto" | "override" | "off"
@@ -72,6 +90,7 @@ async def _ai_analyze_payment(
     screenshot_url: str,
     settings: dict,
     exclude_id: str = "",
+    course_id: str = "",
 ) -> dict:
     """
     AI Accounts Department verifier:
@@ -111,10 +130,11 @@ async def _ai_analyze_payment(
     else:
         notes.append("Payment screenshot attached and archived in ledger.")
 
+    sched = _fee_schedule_for_course(settings, course_id)
     expected_map = {
-        "admission": float(settings.get("admission_fee") or 0),
-        "monthly": float(settings.get("monthly_fee") or 0),
-        "course": float(settings.get("course_fee") or 0),
+        "admission": float(sched.get("admission_fee") or 0),
+        "monthly": float(sched.get("monthly_fee") or 0),
+        "course": float(sched.get("course_fee") or 0),
     }
     expected = expected_map.get(fee_type, 0)
     if amount <= 0:
@@ -253,6 +273,7 @@ class PaymentSettingsIn(BaseModel):
     admission_fee: float = Field(default=1500.0, ge=0)
     monthly_fee: float = Field(default=1200.0, ge=0)
     course_fee: float = Field(default=12000.0, ge=0)
+    course_fees: dict = Field(default_factory=dict)
     instructions: str = Field(default="", max_length=2000)
     enabled: bool = True
 
@@ -292,6 +313,7 @@ class PaymentSubmitIn(BaseModel):
     utr: str = Field(min_length=4, max_length=60)
     reported_status: str = Field(default="SUCCESS")  # SUCCESS | PENDING | FAILED
     screenshot_url: Optional[str] = ""
+    course_id: Optional[str] = ""
     course_title: Optional[str] = ""
     month_label: Optional[str] = ""
     remarks: Optional[str] = ""
@@ -313,11 +335,20 @@ async def my_payments(user=Depends(get_user)):
     verified_total = round(sum(float(e.get("amount") or 0) for e in entries if e.get("status") in ("VERIFIED", "TRANSFERRED")), 2)
     zeroed_total = round(sum(float(e.get("amount") or 0) for e in entries if e.get("status") == "REJECTED_ZEROED"), 2)
     settings = await get_payment_settings()
+    courses = await db.courses.find({}, {"_id": 0, "id": 1, "title": 1, "class_level": 1}).sort("order", 1).to_list(100)
+    student_course_id = user.get("course_id") or ""
+    student_course = next((c for c in courses if c["id"] == student_course_id), None)
+    course_fee_schedule = _fee_schedule_for_course(settings, student_course_id)
+    course_schedules = {c["id"]: _fee_schedule_for_course(settings, c["id"]) for c in courses}
     return {
         "wallet_pending_balance": wallet_pending,
         "verified_paid_total": verified_total,
         "zeroed_total": zeroed_total,
         "settings": settings,
+        "student_course": student_course,
+        "courses": courses,
+        "course_fee_schedule": course_fee_schedule,
+        "course_schedules": course_schedules,
         "entries": entries,
     }
 
@@ -334,6 +365,12 @@ async def submit_payment(body: PaymentSubmitIn, user=Depends(get_user)):
         reported = "SUCCESS"
     utr = body.utr.strip().upper()
     settings = await get_payment_settings()
+    eff_course_id = (body.course_id or user.get("course_id") or "").strip()
+    eff_course_title = body.course_title or ""
+    if eff_course_id and not eff_course_title:
+        c_doc = await db.courses.find_one({"id": eff_course_id}, {"_id": 0, "title": 1})
+        if c_doc:
+            eff_course_title = c_doc.get("title", "")
 
     # If student submits SUCCESS for a previously PENDING_WALLET UTR, auto-transfer!
     existing_pending = await db.fee_ledger.find_one(
@@ -341,7 +378,7 @@ async def submit_payment(body: PaymentSubmitIn, user=Depends(get_user)):
         {"_id": 0},
     )
     if existing_pending and reported == "SUCCESS":
-        ai = await _ai_analyze_payment(utr, body.amount, fee_type, "SUCCESS", body.screenshot_url or "", settings, exclude_id=existing_pending["id"])
+        ai = await _ai_analyze_payment(utr, body.amount, fee_type, "SUCCESS", body.screenshot_url or "", settings, exclude_id=existing_pending["id"], course_id=eff_course_id)
         await db.fee_ledger.update_one(
             {"id": existing_pending["id"]},
             {
@@ -359,7 +396,7 @@ async def submit_payment(body: PaymentSubmitIn, user=Depends(get_user)):
         await log(user, "payment_transferred", f"UTR {utr} ₹{body.amount}")
         return await db.fee_ledger.find_one({"id": existing_pending["id"]}, {"_id": 0})
 
-    ai = await _ai_analyze_payment(utr, body.amount, fee_type, reported, body.screenshot_url or "", settings)
+    ai = await _ai_analyze_payment(utr, body.amount, fee_type, reported, body.screenshot_url or "", settings, course_id=eff_course_id)
     status = "PENDING_WALLET" if reported in ("PENDING", "FAILED") else "VERIFIED"
     doc = {
         "id": new_id(),
@@ -368,7 +405,8 @@ async def submit_payment(body: PaymentSubmitIn, user=Depends(get_user)):
         "student_name": user.get("name", ""),
         "student_email": user.get("email", ""),
         "fee_type": fee_type,
-        "course_title": body.course_title or "",
+        "course_id": eff_course_id,
+        "course_title": eff_course_title,
         "month_label": body.month_label or "",
         "amount": round(float(body.amount), 2),
         "utr": utr,

@@ -31,6 +31,7 @@ export default function PaymentsLedger() {
   const [statusFilter, setStatusFilter] = useState("");
   const [query, setQuery] = useState("");
   const [cfg, setCfg] = useState(null);
+  const [courses, setCourses] = useState([]);
   const [faceData, setFaceData] = useState(null);
   const [festCfg, setFestCfg] = useState({ mode: "auto", month: 12, custom_wish: "" });
   const [busy, setBusy] = useState(false);
@@ -44,10 +45,24 @@ export default function PaymentsLedger() {
 
   const loadAll = useCallback(() => {
     loadLedger();
-    api.get("/payments/settings").then((r) => setCfg(r.data)).catch(() => {});
+    api.get("/payments/settings").then((r) => setCfg({ ...r.data, course_fees: r.data?.course_fees || {} })).catch(() => {});
+    api.get("/content/courses").then((r) => setCourses(r.data || [])).catch(() => {});
     api.get("/face-unlock/admin").then((r) => setFaceData(r.data)).catch(() => {});
     api.get("/festival/settings").then((r) => setFestCfg(r.data)).catch(() => {});
   }, [loadLedger]);
+
+  const updateCourseFee = (courseId, field, value) => {
+    setCfg((prev) => ({
+      ...prev,
+      course_fees: {
+        ...(prev?.course_fees || {}),
+        [courseId]: {
+          ...((prev?.course_fees || {})[courseId] || {}),
+          [field]: value === "" ? "" : Number(value),
+        },
+      },
+    }));
+  };
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
@@ -271,9 +286,9 @@ export default function PaymentsLedger() {
       )}
 
       {tab === "settings" && cfg && (
-        <Panel className="p-6 max-w-2xl">
-          <form onSubmit={saveSettings} className="space-y-4">
-            <h3 className="font-display text-xl flex items-center gap-2"><QrCode size={18} className="text-[#0f766e]" /> Configure UPI QR & Default Fees</h3>
+        <Panel className="p-6 max-w-4xl">
+          <form onSubmit={saveSettings} className="space-y-5">
+            <h3 className="font-display text-xl flex items-center gap-2"><QrCode size={18} className="text-[#0f766e]" /> Configure UPI QR & Course-Wise Fees</h3>
             <div className="grid sm:grid-cols-2 gap-4">
               <label className="text-xs font-medium text-[#475569]">
                 UPI ID *
@@ -286,18 +301,75 @@ export default function PaymentsLedger() {
             </div>
             <div className="grid sm:grid-cols-3 gap-4">
               <label className="text-xs font-medium text-[#475569]">
-                Admission Fee (₹)
+                Default Admission Fee (₹)
                 <input type="number" className={`${inp} mt-1`} value={cfg.admission_fee ?? 1500} onChange={(e) => setCfg({ ...cfg, admission_fee: e.target.value })} />
               </label>
               <label className="text-xs font-medium text-[#475569]">
-                Monthly Fee (₹)
+                Default Monthly Fee (₹)
                 <input type="number" className={`${inp} mt-1`} value={cfg.monthly_fee ?? 1200} onChange={(e) => setCfg({ ...cfg, monthly_fee: e.target.value })} />
               </label>
               <label className="text-xs font-medium text-[#475569]">
-                Course Fee (₹)
+                Default Course Fee (₹)
                 <input type="number" className={`${inp} mt-1`} value={cfg.course_fee ?? 12000} onChange={(e) => setCfg({ ...cfg, course_fee: e.target.value })} />
               </label>
             </div>
+
+            {courses.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-slate-200">
+                <p className="text-sm font-semibold text-[#0f172a]">Different Fees for Each Course</p>
+                <p className="text-xs text-[#64748b]">Leave blank to use the default fee above. Students automatically see their enrolled course fees.</p>
+                <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-100 text-slate-600 uppercase">
+                      <tr>
+                        <th className="p-3">Course</th>
+                        <th className="p-3">Admission Fee (₹)</th>
+                        <th className="p-3">Monthly Fee (₹)</th>
+                        <th className="p-3">Course Fee (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 bg-white">
+                      {courses.map((c) => {
+                        const cf = (cfg.course_fees || {})[c.id] || {};
+                        return (
+                          <tr key={c.id}>
+                            <td className="p-3 font-medium text-slate-900">{c.title}</td>
+                            <td className="p-2">
+                              <input
+                                type="number"
+                                className={inp}
+                                placeholder={String(cfg.admission_fee ?? 1500)}
+                                value={cf.admission_fee ?? ""}
+                                onChange={(e) => updateCourseFee(c.id, "admission_fee", e.target.value)}
+                              />
+                            </td>
+                            <td className="p-2">
+                              <input
+                                type="number"
+                                className={inp}
+                                placeholder={String(cfg.monthly_fee ?? 1200)}
+                                value={cf.monthly_fee ?? ""}
+                                onChange={(e) => updateCourseFee(c.id, "monthly_fee", e.target.value)}
+                              />
+                            </td>
+                            <td className="p-2">
+                              <input
+                                type="number"
+                                className={inp}
+                                placeholder={String(cfg.course_fee ?? 12000)}
+                                value={cf.course_fee ?? ""}
+                                onChange={(e) => updateCourseFee(c.id, "course_fee", e.target.value)}
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             <label className="text-xs font-medium text-[#475569] block">
               Custom QR Image URL (optional — leave blank to auto-generate UPI QR)
               <input className={`${inp} mt-1`} value={cfg.qr_image_url || ""} onChange={(e) => setCfg({ ...cfg, qr_image_url: e.target.value })} placeholder="https://..." />
@@ -306,7 +378,7 @@ export default function PaymentsLedger() {
               Payment Instructions
               <textarea rows={3} className={`${inp} mt-1`} value={cfg.instructions || ""} onChange={(e) => setCfg({ ...cfg, instructions: e.target.value })} />
             </label>
-            <button type="submit" disabled={busy} className={btn}><Save size={15} /> {busy ? "Saving…" : "Save UPI Settings"}</button>
+            <button type="submit" disabled={busy} className={btn}><Save size={15} /> {busy ? "Saving…" : "Save UPI & Course Fees"}</button>
           </form>
         </Panel>
       )}
