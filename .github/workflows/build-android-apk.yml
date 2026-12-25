@@ -49,6 +49,27 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Add Camera & Notification permissions to AndroidManifest.xml
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          manifest_path = Path("mobile-app/android/app/src/main/AndroidManifest.xml")
+          txt = manifest_path.read_text(encoding="utf-8")
+          perms = [
+              '<uses-permission android:name="android.permission.CAMERA" />',
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '<uses-feature android:name="android.hardware.camera" android:required="false" />',
+              '<uses-feature android:name="android.hardware.camera.front" android:required="false" />',
+          ]
+          inject = "\n    ".join(p for p in perms if p not in txt)
+          if inject and "</manifest>" in txt:
+              txt = txt.replace("</manifest>", f"    {inject}\n</manifest>", 1)
+              manifest_path.write_text(txt, encoding="utf-8")
+              print("Added CAMERA and POST_NOTIFICATIONS permissions to AndroidManifest.xml")
+          else:
+              print("Permissions already present in AndroidManifest.xml")
+          PY
+
       - name: Apply Math Empire logo as Android app icon & splash
         run: |
           python -m pip install --quiet pillow

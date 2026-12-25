@@ -803,7 +803,50 @@ export default function StudentPanel() {
   const isApproved = approval === "APPROVED";
   const [tab, setTab] = useState("profile");
   const [open, setOpen] = useState(false);
+  const [showFacePrompt, setShowFacePrompt] = useState(false);
+  const [notifPerm, setNotifPerm] = useState(
+    typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported"
+  );
   const [notes, loadNotes] = useGet("/notifications");
+
+  useEffect(() => {
+    if (!user || sessionStorage.getItem("me_face_prompt_dismissed") === "1") return;
+    api
+      .get("/my/face-unlock")
+      .then((r) => {
+        if (r.data?.policy_enabled && !r.data?.enrolled) {
+          setShowFacePrompt(true);
+        }
+      })
+      .catch(() => {});
+  }, [user]);
+
+  const requestNotifications = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      toast.info("Notifications are enabled inside the Math Empire app bell.");
+      return;
+    }
+    try {
+      const res = await Notification.requestPermission();
+      setNotifPerm(res);
+      if (res === "granted") toast.success("Notifications enabled!");
+      else toast.info("Please allow Notifications in your phone/browser app settings.");
+    } catch {
+      toast.info("Please allow Notifications in your app settings.");
+    }
+  };
+
+  const requestCameraQuick = async () => {
+    try {
+      if (navigator.mediaDevices?.getUserMedia) {
+        const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        s.getTracks().forEach((t) => t.stop());
+        toast.success("Camera permission granted!");
+      }
+    } catch {
+      toast.info("Allow Camera permission in your phone/browser app settings for Face Lock.");
+    }
+  };
   const visibleTabs = isApproved
     ? TABS
     : TABS.filter(([k]) => ["profile", "fees", "face", "app", "password", "notifications"].includes(k));
@@ -845,12 +888,68 @@ export default function StudentPanel() {
             <Icon size={16} /> {l}{k === "notifications" && notes?.unread > 0 && <span className="ml-auto text-[10px] bg-[#D4AF37] text-[#0B132B] rounded-full px-1.5">{notes.unread}</span>}</button>))}
           <button onClick={logout} className="w-full flex items-center gap-3 px-3 py-2 text-sm text-[#9AA3B8] hover:text-red-300" data-testid="logout-btn"><LogOut size={16} /> Sign out</button></nav>
       </aside>
-      <main className="flex-1 p-5 lg:p-8 min-w-0">
-        <button className="lg:hidden mb-4" onClick={() => setOpen(true)} aria-label="Open menu"><Menu /></button>
+      <main className="flex-1 p-5 lg:p-8 min-w-0 space-y-4">
+        <button className="lg:hidden mb-2" onClick={() => setOpen(true)} aria-label="Open menu"><Menu /></button>
+        {notifPerm === "default" && (
+          <div className="bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span>Enable compulsory <b>Camera</b> &amp; <b>Notification</b> permissions for Face Lock, fee reminders, and exam alerts.</span>
+            <div className="flex gap-2">
+              <button type="button" onClick={requestCameraQuick} className="px-3 py-1.5 rounded-lg bg-white border border-blue-300 text-blue-800 font-semibold hover:bg-blue-100">
+                Allow Camera
+              </button>
+              <button type="button" onClick={requestNotifications} className="px-3 py-1.5 rounded-lg bg-[#1d4ed8] text-white font-semibold hover:bg-blue-700">
+                Allow Notifications
+              </button>
+            </div>
+          </div>
+        )}
         <PageTitle title={(TABS.find((t) => t[0] === tab) || TABS[0])[1]} sub={`${user.name} · ${user.student_id} · ${approval}`} />
         {views[tab] || views.profile}
       </main>
       <WarningPopup />
+      {showFacePrompt && (
+        <div className="fixed inset-0 z-[1000] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white text-[#0f172a] border border-slate-200 rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-blue-100 text-[#1d4ed8] flex items-center justify-center shrink-0">
+                <ScanFace size={26} />
+              </div>
+              <div>
+                <h3 className="font-display text-xl font-bold">Set Up Face Lock?</h3>
+                <p className="text-xs text-[#64748b]">Quick &amp; secure sign-in for your Student Portal</p>
+              </div>
+            </div>
+            <p className="text-sm text-[#475569] leading-relaxed">
+              You have not set up Face Lock yet. Would you like to enable it now? In the mobile app, make sure <b>Camera</b> and <b>Notifications</b> permissions are allowed in your phone settings.
+            </p>
+            <div className="flex flex-wrap gap-2.5 justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  sessionStorage.setItem("me_face_prompt_dismissed", "1");
+                  setShowFacePrompt(false);
+                }}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-100"
+              >
+                Maybe Later
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sessionStorage.setItem("me_face_prompt_dismissed", "1");
+                  setShowFacePrompt(false);
+                  requestCameraQuick();
+                  requestNotifications();
+                  setTab("face");
+                }}
+                className="px-4 py-2 rounded-lg bg-[#1d4ed8] text-white text-sm font-semibold hover:bg-blue-700 inline-flex items-center gap-1.5"
+              >
+                <ScanFace size={16} /> Set Up Face Lock
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
