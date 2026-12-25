@@ -493,6 +493,8 @@ function FaceUnlockTab() {
   const [busy, setBusy] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
   const [videoStream, setVideoStream] = useState(null);
+  const [capturedPhoto, setCapturedPhoto] = useState("");
+  const [cameraErr, setCameraErr] = useState("");
 
   const load = useCallback(() => {
     api.get("/my/face-unlock").then((r) => setStatus(r.data)).catch(() => setStatus({ policy_enabled: false, enrolled: false }));
@@ -500,10 +502,13 @@ function FaceUnlockTab() {
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  useEffect(() => {
     return () => {
       if (videoStream) videoStream.getTracks().forEach((t) => t.stop());
     };
-  }, [load, videoStream]);
+  }, [videoStream]);
 
   const stopCamera = () => {
     if (videoStream) {
@@ -513,11 +518,51 @@ function FaceUnlockTab() {
     setCameraOn(false);
   };
 
+  const handleSelfieFile = (file) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxW = 360;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        setCapturedPhoto(canvas.toDataURL("image/jpeg", 0.78));
+        setCameraErr("");
+        toast.success("Face photo captured! Now tap Enable Face Unlock.");
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
   const enrollBiometric = async () => {
     setBusy(true);
     try {
       let credId = "";
       let method = "webauthn";
+
+      // Capture real face snapshot from the live camera preview OR native selfie capture
+      let faceImage = capturedPhoto || "";
+      if (!faceImage) {
+        try {
+          const videoEl = document.querySelector("[data-testid='face-camera-preview']");
+          if (videoEl && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+            const canvas = document.createElement("canvas");
+            const maxW = 360;
+            const scale = Math.min(1, maxW / videoEl.videoWidth);
+            canvas.width = Math.round(videoEl.videoWidth * scale);
+            canvas.height = Math.round(videoEl.videoHeight * scale);
+            canvas.getContext("2d").drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+            faceImage = canvas.toDataURL("image/jpeg", 0.78);
+          }
+        } catch {
+          // Proceed even if frame capture isn't available
+        }
+      }
 
       // Try native WebAuthn platform biometric (Face ID / Android Face Unlock / Windows Hello)
       if (window.PublicKeyCredential && navigator.credentials) {
@@ -560,23 +605,6 @@ function FaceUnlockTab() {
           ? "iPhone"
           : "Web / Desktop Device";
 
-      // Capture real face snapshot from the live camera preview if open
-      let faceImage = "";
-      try {
-        const videoEl = document.querySelector("[data-testid='face-camera-preview']");
-        if (videoEl && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
-          const canvas = document.createElement("canvas");
-          const maxW = 360;
-          const scale = Math.min(1, maxW / videoEl.videoWidth);
-          canvas.width = Math.round(videoEl.videoWidth * scale);
-          canvas.height = Math.round(videoEl.videoHeight * scale);
-          canvas.getContext("2d").drawImage(videoEl, 0, 0, canvas.width, canvas.height);
-          faceImage = canvas.toDataURL("image/jpeg", 0.78);
-        }
-      } catch {
-        // Proceed even if frame capture isn't available
-      }
-
       await api.post("/my/face-unlock/enroll", {
         method: faceImage ? "camera_face" : method,
         credential_id: credId,
@@ -587,6 +615,7 @@ function FaceUnlockTab() {
       localStorage.setItem("me_face_cred", credId);
       localStorage.setItem("me_face_method", faceImage ? "camera_face" : method);
       stopCamera();
+      setCapturedPhoto("");
       toast.success(faceImage ? "Real face captured & Face Lock enabled!" : "Face Unlock enabled on this device!");
       load();
     } catch (e) {
@@ -597,12 +626,34 @@ function FaceUnlockTab() {
   };
 
   const previewCamera = async () => {
+    setCameraErr("");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      const msg = "Live browser camera is not supported here. Use 'Take Selfie with Camera' below instead.";
+      setCameraErr(msg);
+      toast.info(msg);
+      return;
+    }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "user" } }, audio: false });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
       setVideoStream(stream);
       setCameraOn(true);
-    } catch {
-      toast.info("Camera not available — you can still enable Device Biometric Face Unlock below.");
+    } catch (err) {
+      const name = err?.name || "";
+      let msg = "Could not open camera. You can use 'Take Selfie with Camera' below instead.";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        msg = "Camera permission blocked. Allow Camera in browser/app settings, or use 'Take Selfie with Camera' below.";
+      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        msg = "No camera detected on this device. Use 'Take Selfie with Camera' below on your phone.";
+      } else if (name === "NotReadableError") {
+        msg = "Camera is busy in another app. Close it and try again, or use 'Take Selfie with Camera'.";
+      }
+      setCameraErr(msg);
+      toast.error(msg);
     }
   };
 
@@ -614,6 +665,7 @@ function FaceUnlockTab() {
       localStorage.removeItem("me_face_cred");
       localStorage.removeItem("me_face_method");
       stopCamera();
+      setCapturedPhoto("");
       toast.success("Face Unlock disabled.");
       load();
     } catch (e) {
@@ -633,7 +685,7 @@ function FaceUnlockTab() {
             <ScanFace size={24} className="text-[#1d4ed8]" /> Face Unlock Security
           </h3>
           <p className="text-sm text-[#475569] mt-1">
-            Use your phone's Face Unlock / Face ID / Windows Hello to quickly sign in to the Math Empire Student Portal without typing your password every time.
+            Capture your face and link your device's Face Unlock / Face ID / Windows Hello for quick Student Portal sign-in.
           </p>
         </div>
         {status.enrolled ? (
@@ -649,6 +701,12 @@ function FaceUnlockTab() {
         </p>
       ) : (
         <>
+          {cameraErr && (
+            <p className="text-xs text-amber-900 bg-amber-50 border border-amber-300 rounded-lg p-3">
+              {cameraErr}
+            </p>
+          )}
+
           {cameraOn && videoStream && (
             <div className="rounded-xl overflow-hidden border-2 border-[#1d4ed8] max-w-xs mx-auto bg-black">
               <video
@@ -657,11 +715,23 @@ function FaceUnlockTab() {
                 playsInline
                 muted
                 className="w-full h-56 object-cover scale-x-[-1]"
-                ref={(el) => { if (el && el.srcObject !== videoStream) el.srcObject = videoStream; }}
+                ref={(el) => {
+                  if (el && el.srcObject !== videoStream) {
+                    el.srcObject = videoStream;
+                    el.play().catch(() => {});
+                  }
+                }}
               />
               <p className="text-center text-xs text-white bg-[#14283e] py-2">
                 Look straight at the camera, then tap Enable Face Unlock.
               </p>
+            </div>
+          )}
+
+          {capturedPhoto && !cameraOn && (
+            <div className="text-center space-y-2">
+              <img src={capturedPhoto} alt="Captured selfie" className="w-28 h-28 rounded-full object-cover border-2 border-[#1d4ed8] mx-auto" />
+              <p className="text-xs text-[#1d4ed8] font-medium">Ready — tap Enable Face Unlock to save this face.</p>
             </div>
           )}
 
@@ -678,12 +748,12 @@ function FaceUnlockTab() {
             </div>
           ) : (
             <p className="text-xs text-[#475569] bg-slate-50 border border-slate-200 rounded-lg p-3">
-              Privacy note: Math Empire never uploads or stores raw face photographs. Verification uses your device's built-in biometric lock or a secure encrypted token.
+              Open the camera preview OR tap <b>Take Selfie with Camera</b> to capture your real face for Math Empire Face Lock verification.
             </p>
           )}
 
           <div className="flex flex-wrap gap-3">
-            {!status.enrolled && !cameraOn && (
+            {!cameraOn && (
               <button
                 type="button"
                 onClick={previewCamera}
@@ -692,6 +762,16 @@ function FaceUnlockTab() {
                 <Camera size={16} /> Open Face Camera Preview
               </button>
             )}
+            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-[#0f172a] text-sm font-semibold hover:bg-slate-50 cursor-pointer">
+              <Camera size={16} /> Take Selfie with Camera
+              <input
+                type="file"
+                accept="image/*"
+                capture="user"
+                className="hidden"
+                onChange={(e) => { handleSelfieFile(e.target.files?.[0]); e.target.value = ""; }}
+              />
+            </label>
             <button type="button" onClick={enrollBiometric} disabled={busy} className={btn}>
               <ScanFace size={16} /> {busy ? "Setting up…" : status.enrolled ? "Re-enroll Face Unlock" : "Enable Face Unlock"}
             </button>
