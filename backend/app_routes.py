@@ -400,9 +400,10 @@ def _hash_secret(val: str) -> str:
 
 
 class FaceEnrollIn(BaseModel):
-    method: str = Field(default="webauthn")  # "webauthn" or "pin_face"
+    method: str = Field(default="webauthn")  # "webauthn", "camera_face", or "device_face"
     credential_id: str = Field(min_length=4, max_length=512)
     device_label: Optional[str] = "My Device"
+    face_image: Optional[str] = ""
 
 
 class FaceVerifyIn(BaseModel):
@@ -419,6 +420,8 @@ async def get_face_unlock_status(user=Depends(student_only)):
         "enrolled": bool(rec),
         "method": rec.get("method") if rec else None,
         "device_label": rec.get("device_label") if rec else None,
+        "face_image": rec.get("face_image") if rec else None,
+        "disabled_by_staff": bool(rec.get("disabled_by_staff")) if rec else False,
         "enrolled_at": rec.get("enrolled_at") if rec else None,
     }
 
@@ -428,22 +431,68 @@ async def enroll_face_unlock(body: FaceEnrollIn, user=Depends(student_only)):
     app_cfg = await get_app_settings()
     if not app_cfg.get("face_unlock_enabled", True):
         raise HTTPException(403, "Face Unlock is currently disabled by the administrator.")
+    face_img = (body.face_image or "").strip()
+    if face_img and not face_img.startswith("data:image/"):
+        face_img = ""
+    if len(face_img) > 1_200_000:
+        raise HTTPException(400, "Captured face image is too large. Please try again.")
     cred_hash = _hash_secret(body.credential_id.strip())
     await db.face_unlock.update_one(
         {"user_id": user["id"]},
         {
             "$set": {
                 "user_id": user["id"],
+                "student_id": user.get("student_id", ""),
+                "student_name": user.get("name", ""),
                 "method": body.method,
                 "credential_hash": cred_hash,
                 "device_label": sanitize(body.device_label or "My Device"),
+                "face_image": face_img,
+                "disabled_by_staff": False,
                 "enrolled_at": now(),
             }
         },
         upsert=True,
     )
-    await log(user, "face_unlock_enrolled", f"{body.method} ({body.device_label})")
-    return {"ok": True, "enrolled": True, "method": body.method, "enrolled_at": now()}
+    await log(user, "face_unlock_enrolled", f"{body.method} ({body.device_label}) face={'yes' if face_img else 'no'}")
+    return {"ok": True, "enrolled": True, "method": body.method, "has_face_image": bool(face_img), "enrolled_at": now()}
+
+
+@router.get("/face-unlock/admin")
+async def admin_list_face_unlock(user=Depends(staff_only)):
+    if user.get("role") not in ("super_admin", "admin", "management", "teacher"):
+        raise HTTPException(403, "No permission")
+    app_cfg = await get_app_settings()
+    rows = await db.face_unlock.find({}, {"_id": 0, "credential_hash": 0}).sort("enrolled_at", -1).to_list(500)
+    return {"global_enabled": bool(app_cfg.get("face_unlock_enabled", True)), "items": rows}
+
+
+@router.put("/face-unlock/admin/{target_user_id}")
+async def admin_toggle_face_unlock(target_user_id: str, body: dict, user=Depends(staff_only)):
+    if user.get("role") not in ("super_admin", "admin", "management", "teacher"):
+        raise HTTPException(403, "No permission")
+    if body.get("reset"):
+        await db.face_unlock.delete_one({"user_id": target_user_id})
+        await log(user, "face_unlock_reset", target_user_id)
+        return {"ok": True, "reset": True}
+    disabled = bool(body.get("disabled", False))
+    await db.face_unlock.update_one({"user_id": target_user_id}, {"$set": {"disabled_by_staff": disabled, "updated_by": user["id"], "updated_at": now()}})
+    await log(user, "face_unlock_toggle", f"{target_user_id} disabled={disabled}")
+    return {"ok": True, "disabled_by_staff": disabled}
+
+
+@router.put("/face-unlock/global")
+async def admin_toggle_global_face_unlock(body: dict, user=Depends(staff_only)):
+    if user.get("role") not in ("super_admin", "admin", "management", "teacher"):
+        raise HTTPException(403, "No permission")
+    enabled = bool(body.get("enabled", True))
+    await db.settings.update_one(
+        {"id": APP_SETTINGS_ID},
+        {"$set": {"face_unlock_enabled": enabled, "updated_at": now(), "updated_by": user["id"]}},
+        upsert=True,
+    )
+    await log(user, "face_unlock_global", f"enabled={enabled}")
+    return {"ok": True, "enabled": enabled}
 
 
 @router.delete("/my/face-unlock")
@@ -465,6 +514,8 @@ async def face_unlock_login(body: FaceVerifyIn):
     rec = await db.face_unlock.find_one({"user_id": user["id"]})
     if not rec:
         raise HTTPException(404, "Face Unlock is not enrolled for this account.")
+    if rec.get("disabled_by_staff"):
+        raise HTTPException(403, "Face Unlock for this account has been disabled by your teacher or administrator.")
     if rec.get("credential_hash") != _hash_secret(body.credential_id.strip()):
         raise HTTPException(401, "Face Unlock verification failed.")
     await db.users.update_one({"id": user["id"]}, {"$set": {"last_login": now()}})

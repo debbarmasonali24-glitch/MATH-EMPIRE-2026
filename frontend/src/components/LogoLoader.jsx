@@ -1,5 +1,6 @@
 import React from "react";
 import { fileUrl } from "../lib/api";
+import FestivalLogo from "./FestivalLogo";
 import "./LogoLoader.css";
 
 export default function LogoLoader({ text = "Loading Math Empire…", fullScreen = true }) {
@@ -13,7 +14,7 @@ export default function LogoLoader({ text = "Loading Math Empire…", fullScreen
       <div className="me-loader-core">
         <div className="me-loader-ring me-loader-ring-outer" />
         <div className="me-loader-ring me-loader-ring-inner" />
-        <img
+        <FestivalLogo
           src={fileUrl("/brand/logo.png")}
           alt="Math Empire"
           className="me-loader-logo"

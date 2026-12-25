@@ -21,6 +21,7 @@ import content_routes  # noqa: E402
 import academic_routes  # noqa: E402
 import site_routes  # noqa: E402
 import maintenance_routes
+import payment_routes
 import app_routes  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -237,7 +238,8 @@ for r in (
     academic_routes,
     site_routes,
     maintenance_routes,
-    app_routes
+    app_routes,
+    payment_routes
 ):
     app.include_router(r.router)
 
@@ -264,6 +266,14 @@ async def startup():
     await seed()
     app.state.index_task = asyncio.create_task(ensure_indexes())
     app.state.exam_expiry_task = asyncio.create_task(expire_exam_submissions())
+    async def pending_wallet_loop():
+        while True:
+            try:
+                await payment_routes.run_pending_wallet_checks()
+            except Exception:
+                logger.exception("Pending wallet reminder error")
+            await asyncio.sleep(300)
+    app.state.wallet_task = asyncio.create_task(pending_wallet_loop())
     try:
         init_storage()
     except Exception as e:
@@ -272,7 +282,7 @@ async def startup():
 
 @app.on_event("shutdown")
 async def shutdown():
-    for task_name in ("index_task", "exam_expiry_task"):
+    for task_name in ("index_task", "exam_expiry_task", "wallet_task"):
         task = getattr(app.state, task_name, None)
         if task:
             task.cancel()

@@ -5,6 +5,7 @@ import { useSite, themeVars } from "../../lib/site";
 import { useAuth } from "../../lib/auth";
 import { fileUrl, waLink } from "../../lib/api";
 import LogoLoader from "../LogoLoader";
+import FestivalLogo from "../FestivalLogo";
 import "./PublicSiteClassic.css";
 
 function useScrollToApp(onDone) {
@@ -36,11 +37,11 @@ function useScrollToApp(onDone) {
 export function Logo({ settings, small }) {
   return (
     <Link to="/" className="flex items-center gap-2.5 shrink-0" data-testid="site-logo">
-      {settings.logo_url ? (
-        <img src={fileUrl(settings.logo_url)} alt={settings.site_name} className={small ? "h-8" : "h-10"} style={{ width: "auto" }} />
-      ) : (
-        <span className="w-9 h-9 shrink-0 border border-[#D4AF37]/60 flex items-center justify-center font-display text-xl" style={{ color: "var(--me-gold)" }}>Σ</span>
-      )}
+      <FestivalLogo
+        src={settings.logo_url ? fileUrl(settings.logo_url) : ""}
+        alt={settings.site_name}
+        className={small ? "h-8" : "h-10"}
+      />
       <span className="leading-none whitespace-nowrap">
         <span className={`block font-display ${small ? "text-lg" : "text-[17px] xl:text-[18px]"} tracking-[0.14em] text-[color:var(--me-ivory)]`}>{settings.site_name}</span>
         <span className="block text-[9px] uppercase tracking-[0.22em] mt-1" style={{ color: "var(--me-gold)" }}>{settings.tagline}</span>

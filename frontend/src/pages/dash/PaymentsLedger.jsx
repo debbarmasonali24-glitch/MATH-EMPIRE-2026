@@ -1,0 +1,413 @@
+import { useEffect, useState, useCallback } from "react";
+import {
+  QrCode,
+  Sparkles,
+  RefreshCw,
+  CheckCircle2,
+  XCircle,
+  Wallet,
+  ScanFace,
+  Save,
+  Trash2,
+  Search,
+  CalendarHeart,
+} from "lucide-react";
+import { toast } from "sonner";
+import { api, errMsg, fileUrl, fmtDate } from "../../lib/api";
+import { PageTitle, Panel, Loading, Empty, inp, btn, btnGhost } from "../../components/dash/ui";
+import FestivalLogo, { FESTIVAL_EVENTS } from "../../components/FestivalLogo";
+
+const STATUS_BADGE = {
+  VERIFIED: "bg-emerald-100 text-emerald-800 border-emerald-300",
+  TRANSFERRED: "bg-teal-100 text-teal-800 border-teal-300",
+  PENDING_WALLET: "bg-amber-100 text-amber-800 border-amber-300",
+  REJECTED_ZEROED: "bg-red-100 text-red-700 border-red-300",
+  FAILED: "bg-rose-100 text-rose-700 border-rose-300",
+};
+
+export default function PaymentsLedger() {
+  const [tab, setTab] = useState("ledger"); // ledger | settings | facelock | festival
+  const [ledger, setLedger] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [query, setQuery] = useState("");
+  const [cfg, setCfg] = useState(null);
+  const [faceData, setFaceData] = useState(null);
+  const [festCfg, setFestCfg] = useState({ mode: "auto", month: 12, custom_wish: "" });
+  const [busy, setBusy] = useState(false);
+
+  const loadLedger = useCallback(() => {
+    api
+      .get("/payments/ledger", { params: { status: statusFilter, q: query } })
+      .then((r) => setLedger(r.data))
+      .catch((e) => toast.error(errMsg(e)));
+  }, [statusFilter, query]);
+
+  const loadAll = useCallback(() => {
+    loadLedger();
+    api.get("/payments/settings").then((r) => setCfg(r.data)).catch(() => {});
+    api.get("/face-unlock/admin").then((r) => setFaceData(r.data)).catch(() => {});
+    api.get("/festival/settings").then((r) => setFestCfg(r.data)).catch(() => {});
+  }, [loadLedger]);
+
+  useEffect(() => { loadAll(); }, [loadAll]);
+
+  const saveSettings = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const { data } = await api.put("/payments/settings", {
+        ...cfg,
+        admission_fee: Number(cfg.admission_fee || 0),
+        monthly_fee: Number(cfg.monthly_fee || 0),
+        course_fee: Number(cfg.course_fee || 0),
+      });
+      setCfg(data);
+      toast.success("UPI QR & Fee settings saved!");
+    } catch (er) {
+      toast.error(errMsg(er));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setEntryStatus = async (id, status) => {
+    try {
+      await api.put(`/payments/${id}/status`, { status });
+      toast.success(`Updated to ${status.replace("_", " ")}`);
+      loadLedger();
+    } catch (er) {
+      toast.error(errMsg(er));
+    }
+  };
+
+  const deleteEntry = async (id) => {
+    if (!window.confirm("Delete this ledger entry?")) return;
+    try {
+      await api.delete(`/payments/${id}`);
+      toast.success("Entry deleted");
+      loadLedger();
+    } catch (er) {
+      toast.error(errMsg(er));
+    }
+  };
+
+  const runPendingCheck = async () => {
+    setBusy(true);
+    try {
+      const { data } = await api.post("/payments/check-pending");
+      toast.success(`Checked ${data.checked}: ${data.reminded_12h} (12h), ${data.reminded_24h} (24h), ${data.zeroed} zeroed.`);
+      loadLedger();
+    } catch (er) {
+      toast.error(errMsg(er));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleGlobalFace = async () => {
+    try {
+      const next = !faceData?.global_enabled;
+      await api.put("/face-unlock/global", { enabled: next });
+      toast.success(`Global Face Lock ${next ? "enabled" : "disabled"}`);
+      api.get("/face-unlock/admin").then((r) => setFaceData(r.data));
+    } catch (er) {
+      toast.error(errMsg(er));
+    }
+  };
+
+  const toggleStudentFace = async (userId, disabled) => {
+    try {
+      await api.put(`/face-unlock/admin/${userId}`, { disabled });
+      toast.success(disabled ? "Student Face Lock disabled" : "Student Face Lock enabled");
+      api.get("/face-unlock/admin").then((r) => setFaceData(r.data));
+    } catch (er) {
+      toast.error(errMsg(er));
+    }
+  };
+
+  const resetStudentFace = async (userId) => {
+    if (!window.confirm("Reset this student's Face Lock? They will need to capture their face again.")) return;
+    try {
+      await api.put(`/face-unlock/admin/${userId}`, { reset: true });
+      toast.success("Face Lock reset");
+      api.get("/face-unlock/admin").then((r) => setFaceData(r.data));
+    } catch (er) {
+      toast.error(errMsg(er));
+    }
+  };
+
+  const saveFestival = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api.put("/festival/settings", {
+        mode: festCfg.mode,
+        month: Number(festCfg.month || 0),
+        custom_wish: festCfg.custom_wish || "",
+      });
+      toast.success("Festival Logo setting saved! Refresh to preview everywhere.");
+    } catch (er) {
+      toast.error(errMsg(er));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const s = ledger?.summary || {};
+
+  return (
+    <div className="space-y-6" data-testid="payments-ledger-page">
+      <PageTitle
+        title="Accounts AI, QR Fees & Face Control"
+        sub="Manage UPI QR payments, AI UTR ledger, pending fee wallets (12h/24h auto-reminders), real Face Lock captures, and 12-month festival logos."
+      />
+
+      <div className="flex flex-wrap gap-2">
+        {[
+          ["ledger", "AI Accounts Ledger", Sparkles],
+          ["settings", "UPI QR & Fee Setup", QrCode],
+          ["facelock", "Face Lock Control", ScanFace],
+          ["festival", "12-Month Festival Logo", CalendarHeart],
+        ].map(([k, lbl, Icon]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setTab(k)}
+            className={`px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 border ${
+              tab === k ? "bg-[#0f766e] text-white border-[#0f766e]" : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+            }`}
+          >
+            <Icon size={14} /> {lbl}
+          </button>
+        ))}
+      </div>
+
+      {tab === "ledger" && (
+        <div className="space-y-5">
+          <div className="grid sm:grid-cols-4 gap-4">
+            <Panel className="p-4 border-l-4 border-emerald-600">
+              <p className="text-[11px] uppercase text-[#64748b]">Verified Revenue</p>
+              <p className="font-display text-2xl font-bold text-emerald-700 mt-1">₹{Number(s.verified_total || 0).toFixed(2)}</p>
+            </Panel>
+            <Panel className="p-4 border-l-4 border-amber-500">
+              <p className="text-[11px] uppercase text-[#64748b]">Pending Wallet ({s.count_pending || 0})</p>
+              <p className="font-display text-2xl font-bold text-amber-600 mt-1">₹{Number(s.pending_wallet_total || 0).toFixed(2)}</p>
+            </Panel>
+            <Panel className="p-4 border-l-4 border-red-500">
+              <p className="text-[11px] uppercase text-[#64748b]">Zeroed After 24h</p>
+              <p className="font-display text-2xl font-bold text-red-600 mt-1">₹{Number(s.zeroed_total || 0).toFixed(2)}</p>
+            </Panel>
+            <Panel className="p-4 border-l-4 border-[#0f766e]">
+              <p className="text-[11px] uppercase text-[#64748b]">Total Entries</p>
+              <p className="font-display text-2xl font-bold mt-1">{s.count_total || 0}</p>
+            </Panel>
+          </div>
+
+          <Panel className="p-4 flex flex-wrap items-center gap-3">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                className={`${inp} pl-9`}
+                placeholder="Search student, Student ID, or UTR…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            <select className={`${inp} w-auto`} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="">All Status</option>
+              <option value="PENDING_WALLET">Pending Wallet</option>
+              <option value="VERIFIED">Verified</option>
+              <option value="TRANSFERRED">Transferred</option>
+              <option value="REJECTED_ZEROED">Zeroed (24h)</option>
+              <option value="FAILED">Failed</option>
+            </select>
+            <button type="button" onClick={loadLedger} className={btnGhost}><RefreshCw size={14} /> Refresh</button>
+            <button type="button" disabled={busy} onClick={runPendingCheck} className={btn}>
+              <Wallet size={14} /> Run 12h/24h Check
+            </button>
+          </Panel>
+
+          {!ledger ? (
+            <Loading />
+          ) : ledger.entries.length === 0 ? (
+            <Panel className="p-6"><Empty text="No payment ledger entries yet." /></Panel>
+          ) : (
+            <div className="space-y-3">
+              {ledger.entries.map((e) => (
+                <Panel key={e.id} className="p-4 flex flex-wrap justify-between gap-4">
+                  <div className="space-y-1 min-w-0 max-w-2xl">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold text-sm">{e.student_name} <span className="text-xs font-mono-me text-[#64748b]">({e.student_code || "—"})</span></p>
+                      <span className="text-xs uppercase px-2 py-0.5 rounded bg-slate-100 border border-slate-300">{e.fee_type}</span>
+                      <span className="font-mono-me text-sm font-bold text-[#0f766e]">₹{Number(e.amount).toFixed(2)}</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${STATUS_BADGE[e.status] || "bg-slate-100"}`}>
+                        {e.status.replace("_", " ")}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#64748b] font-mono-me">UTR: {e.utr} · Reported: {e.reported_status} · {fmtDate(e.created_at)}</p>
+                    {e.ai_notes && (
+                      <p className="text-xs bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 mt-1">
+                        <b>AI Verdict: {e.ai_verdict} ({e.ai_confidence}%)</b> — {e.ai_notes}
+                      </p>
+                    )}
+                    {e.screenshot_url && (
+                      <a href={fileUrl(e.screenshot_url)} target="_blank" rel="noreferrer" className="text-xs text-[#0f766e] hover:underline inline-block mt-1">
+                        Open Payment Screenshot ↗
+                      </a>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button type="button" onClick={() => setEntryStatus(e.id, "VERIFIED")} className="px-2.5 py-1 rounded text-xs bg-emerald-600 text-white hover:bg-emerald-700 inline-flex items-center gap-1"><CheckCircle2 size={12} /> Verify</button>
+                    <button type="button" onClick={() => setEntryStatus(e.id, "TRANSFERRED")} className="px-2.5 py-1 rounded text-xs bg-teal-600 text-white hover:bg-teal-700">Transferred</button>
+                    <button type="button" onClick={() => setEntryStatus(e.id, "PENDING_WALLET")} className="px-2.5 py-1 rounded text-xs bg-amber-500 text-white hover:bg-amber-600">Wallet</button>
+                    <button type="button" onClick={() => setEntryStatus(e.id, "REJECTED_ZEROED")} className="px-2.5 py-1 rounded text-xs bg-red-600 text-white hover:bg-red-700 inline-flex items-center gap-1"><XCircle size={12} /> ₹0.00</button>
+                    <button type="button" onClick={() => deleteEntry(e.id)} className="p-1.5 rounded text-red-600 hover:bg-red-50" title="Delete"><Trash2 size={14} /></button>
+                  </div>
+                </Panel>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "settings" && cfg && (
+        <Panel className="p-6 max-w-2xl">
+          <form onSubmit={saveSettings} className="space-y-4">
+            <h3 className="font-display text-xl flex items-center gap-2"><QrCode size={18} className="text-[#0f766e]" /> Configure UPI QR & Default Fees</h3>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <label className="text-xs font-medium text-[#475569]">
+                UPI ID *
+                <input className={`${inp} mt-1 font-mono-me`} value={cfg.upi_id || ""} onChange={(e) => setCfg({ ...cfg, upi_id: e.target.value })} placeholder="yourname@okaxis" />
+              </label>
+              <label className="text-xs font-medium text-[#475569]">
+                Payee / Institute Name
+                <input className={`${inp} mt-1`} value={cfg.payee_name || ""} onChange={(e) => setCfg({ ...cfg, payee_name: e.target.value })} />
+              </label>
+            </div>
+            <div className="grid sm:grid-cols-3 gap-4">
+              <label className="text-xs font-medium text-[#475569]">
+                Admission Fee (₹)
+                <input type="number" className={`${inp} mt-1`} value={cfg.admission_fee ?? 1500} onChange={(e) => setCfg({ ...cfg, admission_fee: e.target.value })} />
+              </label>
+              <label className="text-xs font-medium text-[#475569]">
+                Monthly Fee (₹)
+                <input type="number" className={`${inp} mt-1`} value={cfg.monthly_fee ?? 1200} onChange={(e) => setCfg({ ...cfg, monthly_fee: e.target.value })} />
+              </label>
+              <label className="text-xs font-medium text-[#475569]">
+                Course Fee (₹)
+                <input type="number" className={`${inp} mt-1`} value={cfg.course_fee ?? 12000} onChange={(e) => setCfg({ ...cfg, course_fee: e.target.value })} />
+              </label>
+            </div>
+            <label className="text-xs font-medium text-[#475569] block">
+              Custom QR Image URL (optional — leave blank to auto-generate UPI QR)
+              <input className={`${inp} mt-1`} value={cfg.qr_image_url || ""} onChange={(e) => setCfg({ ...cfg, qr_image_url: e.target.value })} placeholder="https://..." />
+            </label>
+            <label className="text-xs font-medium text-[#475569] block">
+              Payment Instructions
+              <textarea rows={3} className={`${inp} mt-1`} value={cfg.instructions || ""} onChange={(e) => setCfg({ ...cfg, instructions: e.target.value })} />
+            </label>
+            <button type="submit" disabled={busy} className={btn}><Save size={15} /> {busy ? "Saving…" : "Save UPI Settings"}</button>
+          </form>
+        </Panel>
+      )}
+
+      {tab === "facelock" && (
+        <div className="space-y-4">
+          <Panel className="p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 className="font-semibold text-base">Global Face Lock Policy</h3>
+              <p className="text-xs text-[#64748b]">Teacher, Admin, Management & Advanced Admin can enable/disable or reset any student's Face Lock.</p>
+            </div>
+            <button
+              type="button"
+              onClick={toggleGlobalFace}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold ${
+                faceData?.global_enabled ? "bg-emerald-600 text-white" : "bg-red-600 text-white"
+              }`}
+            >
+              {faceData?.global_enabled ? "Face Lock: ENABLED" : "Face Lock: DISABLED"}
+            </button>
+          </Panel>
+
+          {!faceData ? (
+            <Loading />
+          ) : faceData.items.length === 0 ? (
+            <Panel className="p-6"><Empty text="No students have captured their face yet." /></Panel>
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {faceData.items.map((item) => (
+                <Panel key={item.user_id} className="p-4 space-y-3">
+                  <div className="flex items-center gap-3">
+                    {item.face_image ? (
+                      <img src={item.face_image} alt={item.student_name} className="w-16 h-16 rounded-full object-cover border-2 border-[#0f766e]" />
+                    ) : (
+                      <div className="w-16 h-16 rounded-full bg-slate-200 flex items-center justify-center font-bold text-slate-600">
+                        {(item.student_name || "S").slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm truncate">{item.student_name || item.student_id || "Student"}</p>
+                      <p className="text-[11px] text-[#64748b] font-mono-me truncate">{item.student_id || item.user_id}</p>
+                      <p className="text-[10px] text-[#64748b]">{item.method} · {item.device_label}</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleStudentFace(item.user_id, !item.disabled_by_staff)}
+                      className={`flex-1 py-1.5 rounded text-xs font-semibold ${
+                        item.disabled_by_staff ? "bg-emerald-600 text-white" : "bg-amber-500 text-white"
+                      }`}
+                    >
+                      {item.disabled_by_staff ? "Re-enable" : "Disable"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resetStudentFace(item.user_id)}
+                      className="px-3 py-1.5 rounded text-xs bg-red-100 text-red-700 hover:bg-red-200 font-semibold"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </Panel>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "festival" && (
+        <Panel className="p-6 max-w-xl space-y-5">
+          <div className="flex items-center gap-4 p-4 rounded-xl bg-[#0f172a] text-white">
+            <FestivalLogo src={fileUrl("/brand/logo.png")} className="h-12" showWish />
+          </div>
+          <form onSubmit={saveFestival} className="space-y-4">
+            <label className="text-xs font-medium text-[#475569] block">
+              Festival Logo Mode
+              <select className={`${inp} mt-1`} value={festCfg.mode} onChange={(e) => setFestCfg({ ...festCfg, mode: e.target.value })}>
+                <option value="auto">Automatic (Matches Current Month)</option>
+                <option value="override">Manual Override (Pick Any Month)</option>
+                <option value="off">Off (Plain Logo)</option>
+              </select>
+            </label>
+            {festCfg.mode === "override" && (
+              <label className="text-xs font-medium text-[#475569] block">
+                Select Month Event
+                <select className={`${inp} mt-1`} value={festCfg.month || 12} onChange={(e) => setFestCfg({ ...festCfg, month: Number(e.target.value) })}>
+                  {Object.entries(FESTIVAL_EVENTS).map(([m, ev]) => (
+                    <option key={m} value={m}>Month {m}: {ev.badge} {ev.name} ({ev.wish})</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="text-xs font-medium text-[#475569] block">
+              Custom Wish Text (optional)
+              <input className={`${inp} mt-1`} value={festCfg.custom_wish || ""} onChange={(e) => setFestCfg({ ...festCfg, custom_wish: e.target.value })} placeholder="Merry Christmas from Math Empire!" />
+            </label>
+            <button type="submit" disabled={busy} className={btn}><Save size={15} /> {busy ? "Saving…" : "Save Festival Setting"}</button>
+          </form>
+        </Panel>
+      )}
+    </div>
+  );
+}

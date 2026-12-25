@@ -17,7 +17,9 @@ import NotificationsPage from "./NotificationsPage";
 import { Logs, Backup } from "./Logs";
 import Designer from "./Designer";
 import AppControl, { ScorecardsAdmin } from "./AppControl";
+import PaymentsLedger from "./PaymentsLedger";
 import MasterAccessPanel from "../../components/dash/MasterAccessPanel";
+import FestivalLogo from "../../components/FestivalLogo";
 import { PasswordForm } from "../ChangePassword";
 import { PageTitle, Panel } from "../../components/dash/ui";
 import { toast } from "sonner";
@@ -187,6 +189,7 @@ export default function Dashboard() {
     ["Academics", [
       ["tests", "Online Tests", ClipboardList, can("manage_tests", "restore_exams")],
       ["scorecards", "Scorecards (Top 3)", Trophy, sa || can("manage_tests", "manage_students")],
+      ["payments", "Fees AI & Face Lock", ShieldCheck, sa || ["admin", "management", "teacher"].includes(user.role)],
       ...["courses", "videos", "questionPapers", "materials"].map((k) => [k, CONTENT[k].title, ICONS[k], can(CONTENT[k].perm)]),
     ]],
     ["Communication", [
@@ -210,7 +213,7 @@ export default function Dashboard() {
   const side = (
     <aside className="w-64 shrink-0 bg-[#1C2541] border-r border-[#2a3558] h-screen sticky top-0 flex flex-col">
       <div className="p-5 border-b border-[#2a3558]">
-        <Link to="/" className="flex items-center gap-3"><img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-10 h-10" />
+        <Link to="/" className="flex items-center gap-3"><FestivalLogo src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-10 h-10" />
           <span><span className="block font-display text-lg tracking-widest text-[#FFFFF0]">MATH EMPIRE</span>
             <span className="block text-[10px] uppercase tracking-[0.2em] text-[#D4AF37]" data-testid="panel-name">{PANEL_NAMES[user.role] || `${user.role_name} Panel`}</span></span></Link>
       </div>
@@ -262,6 +265,7 @@ export default function Dashboard() {
             <Route path="groups" element={<Groups />} />
             <Route path="tests" element={<Tests />} />
             <Route path="scorecards" element={<ScorecardsAdmin />} />
+            <Route path="payments" element={<PaymentsLedger />} />
             {sa && <Route path="app-control" element={<AppControl />} />}
             <Route path="messages" element={<Messages />} />
             <Route path="notifications" element={<NotificationsPage />} />

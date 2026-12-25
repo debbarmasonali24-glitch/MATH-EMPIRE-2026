@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { User, Video, FileText, FolderOpen, ClipboardList, Trophy, MessageSquare, Bell, KeyRound, LogOut, Play, ShieldAlert, Send, Menu, ScanFace, Smartphone, Medal, CheckCircle2, Camera } from "lucide-react";
+import { User, Video, FileText, FolderOpen, ClipboardList, Trophy, MessageSquare, Bell, KeyRound, LogOut, Play, ShieldAlert, Send, Menu, ScanFace, Smartphone, Medal, CheckCircle2, Camera, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, fmtDate, privateUrl, ytThumb, ytId, fileUrl } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -10,10 +10,12 @@ import { PasswordForm } from "../ChangePassword";
 import MathText from "../../components/MathText";
 import { RankCard } from "../../components/site/ScorecardSection";
 import AppDownloadSection from "../../components/site/AppDownloadSection";
+import StudentFeesTab from "./StudentFeesTab";
 import "./StudentPanelClassic.css";
 
 const TABS = [
   ["profile", "My Profile", User],
+  ["fees", "Fees & QR Pay", QrCode],
   ["scorecards", "Scorecards (Top 3)", Medal],
   ["videos", "Classroom Videos", Video],
   ["papers", "Question Papers", FileText],
@@ -558,12 +560,34 @@ function FaceUnlockTab() {
           ? "iPhone"
           : "Web / Desktop Device";
 
-      await api.post("/my/face-unlock/enroll", { method, credential_id: credId, device_label: deviceLabel });
+      // Capture real face snapshot from the live camera preview if open
+      let faceImage = "";
+      try {
+        const videoEl = document.querySelector("[data-testid='face-camera-preview']");
+        if (videoEl && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+          const canvas = document.createElement("canvas");
+          const maxW = 360;
+          const scale = Math.min(1, maxW / videoEl.videoWidth);
+          canvas.width = Math.round(videoEl.videoWidth * scale);
+          canvas.height = Math.round(videoEl.videoHeight * scale);
+          canvas.getContext("2d").drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+          faceImage = canvas.toDataURL("image/jpeg", 0.78);
+        }
+      } catch {
+        // Proceed even if frame capture isn't available
+      }
+
+      await api.post("/my/face-unlock/enroll", {
+        method: faceImage ? "camera_face" : method,
+        credential_id: credId,
+        device_label: deviceLabel,
+        face_image: faceImage,
+      });
       localStorage.setItem("me_face_id", user.student_id || user.email || "");
       localStorage.setItem("me_face_cred", credId);
-      localStorage.setItem("me_face_method", method);
+      localStorage.setItem("me_face_method", faceImage ? "camera_face" : method);
       stopCamera();
-      toast.success("Face Unlock enabled on this device!");
+      toast.success(faceImage ? "Real face captured & Face Lock enabled!" : "Face Unlock enabled on this device!");
       load();
     } catch (e) {
       toast.error(errMsg(e));
@@ -628,6 +652,7 @@ function FaceUnlockTab() {
           {cameraOn && videoStream && (
             <div className="rounded-xl overflow-hidden border-2 border-[#1d4ed8] max-w-xs mx-auto bg-black">
               <video
+                data-testid="face-camera-preview"
                 autoPlay
                 playsInline
                 muted
@@ -641,10 +666,15 @@ function FaceUnlockTab() {
           )}
 
           {status.enrolled ? (
-            <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-900 space-y-1">
-              <p className="font-semibold flex items-center gap-2"><CheckCircle2 size={16} /> Face Unlock is active</p>
-              <p className="text-xs">Device: {status.device_label || "Registered device"} · Enrolled {fmtDate(status.enrolled_at)}</p>
-              <p className="text-xs">Your raw face photo is never stored on our servers — only a secure SHA-256 device token is saved.</p>
+            <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-900 flex flex-wrap items-center gap-4">
+              {status.face_image && (
+                <img src={status.face_image} alt="Captured face" className="w-16 h-16 rounded-full object-cover border-2 border-emerald-600 shrink-0" />
+              )}
+              <div className="space-y-1">
+                <p className="font-semibold flex items-center gap-2"><CheckCircle2 size={16} /> Face Unlock is active{status.disabled_by_staff ? " (Paused by Staff)" : ""}</p>
+                <p className="text-xs">Device: {status.device_label || "Registered device"} · Enrolled {fmtDate(status.enrolled_at)}</p>
+                <p className="text-xs">{status.face_image ? "Real face captured & visible to authorized Teacher/Admin in Face Lock Control." : "Secure device biometric lock active."}</p>
+              </div>
             </div>
           ) : (
             <p className="text-xs text-[#475569] bg-slate-50 border border-slate-200 rounded-lg p-3">
@@ -696,7 +726,7 @@ export default function StudentPanel() {
   const [notes, loadNotes] = useGet("/notifications");
   const visibleTabs = isApproved
     ? TABS
-    : TABS.filter(([k]) => ["profile", "face", "app", "password", "notifications"].includes(k));
+    : TABS.filter(([k]) => ["profile", "fees", "face", "app", "password", "notifications"].includes(k));
   const lockedView = (
     <Panel className="p-8 text-center space-y-3" data-testid="student-restricted-notice">
       <ShieldAlert size={42} className="mx-auto text-amber-400" />
@@ -712,6 +742,7 @@ export default function StudentPanel() {
   );
   const views = {
     profile: <Profile />,
+    fees: <StudentFeesTab />,
     scorecards: isApproved ? <ScorecardsTab /> : lockedView,
     videos: isApproved ? <Videos /> : lockedView,
     papers: isApproved ? <Files kind="questionPapers" /> : lockedView,
