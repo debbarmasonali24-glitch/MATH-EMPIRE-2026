@@ -366,12 +366,96 @@ export default function AppControl() {
     ? `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=6&data=${encodeURIComponent(cfg.apk_url)}`
     : "";
 
+  const APK_LIST = [
+    {
+      name: "Student App APK",
+      pkg: "Math Empire (com.mathempire.student)",
+      desc: "Student Portal, 3D Face ID, Timetable, Scorecards (1st/2nd/3rd), Tests & UPI QR Fees.",
+      url: cfg.apk_url || "https://github.com/debbarmasonali24-glitch/MATH-EMPIRE-2026/releases/latest/download/MathEmpire-Student.apk",
+      file: "MathEmpire-Student.apk",
+      color: "bg-[#0f766e] hover:bg-[#0d655e]",
+    },
+    {
+      name: "Advanced Admin Scanner APK",
+      pkg: "ME Admin Scanner (com.mathempire.adminscanner)",
+      desc: "Strictly Super Admin: Student/Staff QR Pass directory, Call/WhatsApp, Fingerprint & Scanner.",
+      url: "https://github.com/debbarmasonali24-glitch/MATH-EMPIRE-2026/releases/latest/download/MathEmpire-Admin-Scanner.apk",
+      file: "MathEmpire-Admin-Scanner.apk",
+      color: "bg-[#2563eb] hover:bg-[#1d4ed8]",
+    },
+    {
+      name: "Teacher Paper Scanner APK",
+      pkg: "ME Paper Scanner (com.mathempire.paperscanner)",
+      desc: "Click photos or scan Question Papers & Notes and publish directly to students.",
+      url: "https://github.com/debbarmasonali24-glitch/MATH-EMPIRE-2026/releases/latest/download/MathEmpire-Paper-Scanner.apk",
+      file: "MathEmpire-Paper-Scanner.apk",
+      color: "bg-[#7c3aed] hover:bg-[#6d28d9]",
+    },
+  ];
+
   return (
     <div className="space-y-6" data-testid="admin-app-control">
       <PageTitle
-        title="App, APK & Modern Integrations"
-        sub="Manage your Android APK download link, version, Face Unlock policy, Scorecard visibility, and live announcements."
+        title="Download APKs & App Control"
+        sub="Download all 3 Math Empire Android APKs directly, share QR codes, and manage app policies."
       />
+
+      {isSuper && (
+        <div className="space-y-3" data-testid="admin-apk-downloads">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-slate-900">Download All 3 Android APKs</h2>
+            <a
+              href="https://github.com/debbarmasonali24-glitch/MATH-EMPIRE-2026/actions"
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs font-semibold text-[#2563eb] hover:underline"
+            >
+              Check GitHub Actions Build Status ↗
+            </a>
+          </div>
+          <div className="grid md:grid-cols-3 gap-4">
+            {APK_LIST.map((apk) => (
+              <Panel key={apk.file} className="p-5 flex flex-col justify-between space-y-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 text-slate-800">
+                      <Smartphone size={18} />
+                    </span>
+                    <img
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=72x72&margin=2&data=${encodeURIComponent(apk.url)}`}
+                      alt={apk.name}
+                      className="w-14 h-14 rounded-lg border border-slate-200 bg-white p-0.5"
+                    />
+                  </div>
+                  <p className="font-bold text-base text-slate-900 pt-1">{apk.name}</p>
+                  <p className="text-[11px] font-mono-me text-slate-500">{apk.pkg}</p>
+                  <p className="text-xs text-slate-600 leading-relaxed">{apk.desc}</p>
+                </div>
+                <div className="space-y-2">
+                  <a
+                    href={apk.url}
+                    download={apk.file}
+                    className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors ${apk.color}`}
+                    style={{ color: "#ffffff" }}
+                  >
+                    <Download size={14} /> Download {apk.file}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(apk.url);
+                      toast.success(`${apk.name} link copied!`);
+                    }}
+                    className="w-full py-1.5 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Copy Direct Link
+                  </button>
+                </div>
+              </Panel>
+            ))}
+          </div>
+        </div>
+      )}
 
       {!isSuper ? (
         <Panel className="p-6 text-sm text-[#475569]">

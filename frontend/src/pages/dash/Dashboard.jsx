@@ -212,7 +212,7 @@ export default function Dashboard() {
    ["System", [
   ["testing-room", "Testing Room", FlaskConical, sa && !user._master_access],
   ["admin-hub", "Admin QR & Contacts Hub", QrCode, sa],
-  ["app-control", "App & APK Control", Smartphone, sa],
+  ["app-control", "Download APKs & Control", Smartphone, sa],
   ["logs", "Activity Logs", ScrollText, can("view_logs")],
   ["backup", "Backup & Recovery", DatabaseBackup, sa],
   ["account", "My Account", KeyRound, true],
