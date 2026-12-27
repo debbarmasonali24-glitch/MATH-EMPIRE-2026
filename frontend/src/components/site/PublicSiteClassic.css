@@ -1,25 +1,26 @@
 /* =========================================================
-   Math Empire — Classic, Decent & Professional LIGHT Theme
-   High-contrast dark text on crisp ivory/white surfaces
+   Math Empire — Warm Classic Academic Light Theme
+   Matching Math Empire Emerald Green & Antique Gold logo
+   Zero faint text, zero harsh pure-white washout
    ========================================================= */
 
 .me-public-site {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  /* Override dark Website Designer defaults to classic light academic theme */
-  --me-navy: #f8fafc;
+  --me-navy: #f3efe6;
   --me-charcoal: #ffffff;
-  --me-ivory: #0f172a;
-  --me-gold: #0f766e;
+  --me-ivory: #0f291e;
+  --me-gold: #115e3b;
+  --me-gold-accent: #9a6e10;
   --me-text: #1e293b;
-  --me-muted: #475569;
-  --me-btn-hover: #0d655e;
-  background: #f8fafc !important;
+  --me-muted: #334155;
+  --me-btn-hover: #0b472c;
+  background: #f3efe6 !important;
   color: #1e293b !important;
 }
 
-/* Smooth page entrance */
+/* Smooth entrance */
 .me-public-site main {
   animation: meSmoothIn 0.35s ease both;
 }
@@ -28,48 +29,79 @@
   to { opacity: 1; transform: none; }
 }
 
-/* Force light sections and legible dark text across all dynamic CMS sections */
+/* Warm alternating ivory & parchment sections (NOT harsh flat white) */
 .me-public-site section {
-  background: #ffffff !important;
+  background: #f3efe6 !important;
   background-image: none !important;
   color: #1e293b !important;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid #dfd8c8;
 }
 .me-public-site section:nth-of-type(even) {
-  background: #f8fafc !important;
+  background: #eae4d6 !important;
 }
+.me-public-site section[data-testid*="section-hero"] {
+  background: linear-gradient(135deg, #eef3ef 0%, #f6f2e9 55%, #ebe4d4 100%) !important;
+}
+
+/* Guarantee sharp, readable dark text everywhere — overrides faint CMS inline colors */
 .me-public-site h1,
 .me-public-site h2,
 .me-public-site h3,
-.me-public-site h4 {
-  color: #0f172a !important;
+.me-public-site h4,
+.me-public-site blockquote {
+  color: #0f291e !important;
   letter-spacing: 0.01em;
 }
-.me-public-site p,
-.me-public-site li,
-.me-public-site span,
-.me-public-site label {
-  color: inherit;
+.me-public-site section p,
+.me-public-site section li,
+.me-public-site section label,
+.me-public-site section div {
+  color: #1e293b;
+}
+/* Override washed-out dark-mode text colors inside sections */
+.me-public-site section p[style],
+.me-public-site section span[style]:not(.me-keep-color) {
+  color: #2c3e35 !important;
+}
+.me-public-site .text-\[color\:var\(--me-muted\)\],
+.me-public-site .text-\[\#9AA3B8\],
+.me-public-site .text-\[\#A3ABA6\],
+.me-public-site .text-\[\#E8E6DA\],
+.me-public-site .text-\[\#E6E4DA\],
+.me-public-site .text-\[\#FFFFF0\] {
+  color: #334155 !important;
+}
+.me-public-site p.uppercase,
+.me-public-site span.uppercase {
+  color: #9a6e10 !important;
+  font-weight: 600;
 }
 
-/* Header — crisp white frosted glass with navy border & clear links */
+/* Remove dark hero wash overlay that made hero text unreadable */
+.me-public-site .me-hero-glow,
+.me-public-site .me-noise::after {
+  opacity: 0.12 !important;
+}
+
+/* Crisp warm-white frosted header */
 .me-public-site header {
-  background: rgba(255, 255, 255, 0.94) !important;
-  color: #0f172a !important;
+  background: rgba(250, 248, 242, 0.96) !important;
+  color: #0f291e !important;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid #e2e8f0 !important;
-  box-shadow: 0 2px 16px rgba(15, 23, 42, 0.06);
+  border-bottom: 1.5px solid #d7cfbd !important;
+  box-shadow: 0 3px 16px rgba(15, 41, 30, 0.08);
 }
 .me-public-site header nav a {
   position: relative;
-  color: #334155 !important;
+  color: #1f2937 !important;
   font-weight: 500;
   letter-spacing: 0.015em;
 }
 .me-public-site header nav a:hover,
 .me-public-site header nav a[aria-current="page"] {
-  color: #0f766e !important;
+  color: #115e3b !important;
+  font-weight: 600;
 }
 .me-public-site header nav a[aria-current="page"]::after {
   content: "";
@@ -79,75 +111,80 @@
   bottom: -6px;
   height: 2px;
   border-radius: 999px;
-  background: #0f766e;
+  background: #115e3b;
 }
 
-/* Classic dignified light cards */
+/* Crisp elevated white academic cards against warm ivory background */
 .me-public-site .me-card {
   background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
+  border: 1px solid #d8d0bf !important;
   color: #1e293b !important;
-  box-shadow: 0 4px 18px -6px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 22px -12px rgba(15, 41, 30, 0.14);
   transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 .me-public-site .me-card:hover {
-  transform: translateY(-3px);
-  border-color: #0f766e !important;
-  box-shadow: 0 16px 32px -14px rgba(15, 23, 42, 0.14);
+  transform: translateY(-4px);
+  border-color: #115e3b !important;
+  box-shadow: 0 18px 36px -16px rgba(15, 41, 30, 0.22);
 }
 
-/* Crisp accessible buttons */
+/* Buttons matching Math Empire Emerald & Gold */
 .me-public-site .me-btn {
-  background: #0f766e !important;
+  background: #115e3b !important;
   color: #ffffff !important;
   font-weight: 600;
   letter-spacing: 0.015em;
-  box-shadow: 0 4px 14px -6px rgba(15, 118, 110, 0.55);
+  box-shadow: 0 6px 16px -8px rgba(17, 94, 59, 0.6);
 }
 .me-public-site .me-btn:hover {
-  background: #0d655e !important;
+  background: #0b472c !important;
   color: #ffffff !important;
 }
 .me-public-site .me-btn-ghost {
   background: #ffffff !important;
-  color: #0f766e !important;
-  border: 1.5px solid #0f766e !important;
+  color: #115e3b !important;
+  border: 1.5px solid #115e3b !important;
   box-shadow: none;
 }
 .me-public-site .me-btn-ghost:hover {
-  background: #f0fdfa !important;
-  color: #0f766e !important;
+  background: #edf5f0 !important;
+  color: #0b472c !important;
 }
 
-/* Clean light footer */
+/* Classic parchment footer */
 .me-public-site footer {
-  background: #f1f5f9 !important;
-  color: #334155 !important;
-  border-top: 1px solid #cbd5e1 !important;
+  background: #e5dfd0 !important;
+  color: #1e293b !important;
+  border-top: 2px solid #c9bfa9 !important;
 }
 .me-public-site footer a {
-  color: #334155 !important;
+  color: #1f2937 !important;
+  font-weight: 500;
   transition: color 0.2s ease;
 }
 .me-public-site footer a:hover {
-  color: #0f766e !important;
+  color: #115e3b !important;
 }
 
-/* Inputs inside public forms */
+/* Public form inputs */
 .me-public-site input,
 .me-public-site select,
 .me-public-site textarea {
   background: #ffffff !important;
   color: #0f172a !important;
-  border-color: #cbd5e1 !important;
+  border-color: #c9bfa9 !important;
 }
 
-/* Keep WhatsApp float crisp */
+/* Founder frame subtle polish */
+.me-public-site [data-testid="founder-photo"] {
+  object-position: top center !important;
+}
+
+/* WhatsApp float button */
 .me-public-site [data-testid="whatsapp-float-btn"] {
   box-shadow: 0 10px 26px rgba(37, 211, 102, 0.35);
 }
 
-/* Responsive polish */
 @media (max-width: 640px) {
   .me-public-site section {
     padding-top: 3.5rem;

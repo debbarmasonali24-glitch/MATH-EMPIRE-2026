@@ -65,6 +65,18 @@ export function SiteHeader({ settings, pages, preview }) {
         <Logo settings={settings} />
         <nav className="hidden xl:flex items-center gap-3.5 2xl:gap-5 min-w-0">
           {nav.map((p) => <NavLink key={p.slug} to={link(p)} end className={cls} data-testid={`nav-${p.slug}`}>{p.title}</NavLink>)}
+          <button
+            type="button"
+            onClick={() => {
+              const scroll = () => document.getElementById("courses")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              if (window.location.hash === "#/" || window.location.hash === "") scroll();
+              else { window.location.hash = "#/"; setTimeout(scroll, 200); }
+            }}
+            className="text-[13px] whitespace-nowrap transition-colors text-[#1f2937] hover:text-[#115e3b] font-medium cursor-pointer"
+            data-testid="nav-courses"
+          >
+            Courses
+          </button>
           {h.showAdmission !== false && <NavLink to="/admission" className={cls} data-testid="nav-admission">Admission</NavLink>}
           <Link
             to="/app"

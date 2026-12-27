@@ -30,7 +30,7 @@ export function SectionShell({ section, children, className = "" }) {
     "--me-gold": st.accentColor || undefined,
   };
   return (
-    <section id={section.props?.anchor || undefined} data-testid={`section-${section.type}-${section.id}`}
+    <section id={section.props?.anchor || section.props?.source || undefined} data-testid={`section-${section.type}-${section.id}`}
       className={`relative overflow-hidden py-20 md:py-28 ${className}`} style={style}>
       {st.bgVideo && (
         <video className="absolute inset-0 w-full h-full object-cover opacity-30" src={fileUrl(st.bgVideo)} autoPlay muted loop playsInline />
@@ -343,35 +343,38 @@ function VideoModal({ url, onClose }) {
 function ItemCard({ source, it, st, onPlay, onImg }) {
   const cs = cardStyle(st);
   if (source === "toppers") return (
-    <div className="me-card overflow-hidden flex flex-col h-full" style={cs} data-testid={`topper-card-${it.id}`}>
-      <div className="aspect-[4/4] bg-[color:var(--me-navy)] overflow-hidden relative border-b border-[#D4AF37]/15">
+    <div className="me-card overflow-hidden flex flex-col h-full rounded-xl" style={cs} data-testid={`topper-card-${it.id}`}>
+      <div className="aspect-[4/5] bg-[#e9e3d5] overflow-hidden relative border-b border-[#d4af37]/30">
         {it.photo ? (
-          <img src={fileUrl(it.photo)} alt={it.name} className="w-full h-full object-cover object-top" loading="lazy" />
+          <img src={fileUrl(it.photo)} alt={it.name} className="w-full h-full object-cover object-top transition-transform duration-500 hover:scale-105" loading="lazy" />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center me-math-bg text-center p-6">
-            <div className="w-20 h-20 rounded-full border-2 border-dashed border-[#D4AF37]/50 flex items-center justify-center mb-3 bg-[#141B18]/70">
-              <UserRound size={36} style={{ color: "var(--me-gold)" }} />
+          <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 bg-gradient-to-br from-[#eef4f0] to-[#ebe4d4]">
+            <div className="w-20 h-20 rounded-full border-2 border-dashed border-[#115e3b]/40 flex items-center justify-center mb-3 bg-white shadow-sm">
+              <UserRound size={36} className="text-[#115e3b]" />
             </div>
-            <p className="text-[11px] uppercase tracking-[0.2em] text-[#D4AF37]">Photo Placeholder</p>
-            <p className="text-[11px] text-[color:var(--me-muted)] mt-1">Upload from Admin Dashboard</p>
+            <p className="text-[11px] uppercase tracking-[0.2em] text-[#9a6e10] font-semibold">Photo Placeholder</p>
+            <p className="text-[11px] text-[#475569] mt-1">Upload from Admin Dashboard</p>
           </div>
         )}
-        <span className="absolute top-3 left-3 px-2.5 py-1 text-[10px] uppercase tracking-widest font-semibold rounded-sm bg-[#0A0E0D]/80 text-[#D4AF37] border border-[#D4AF37]/30">
-          Topper
+        <span
+          className="me-keep-color absolute top-3 left-3 px-3 py-1 text-[10px] uppercase tracking-widest font-bold rounded-full shadow-md border border-[#e6c65a]"
+          style={{ background: "#0f3d28", color: "#fde68a" }}
+        >
+          ★ Topper
         </span>
       </div>
-      <div className="p-5 flex-1 flex flex-col">
-        <p className="font-display text-2xl text-[color:var(--me-ivory)] tracking-wide">{it.name}</p>
+      <div className="p-5 flex-1 flex flex-col bg-white">
+        <p className="font-display text-2xl text-[#0f291e] font-bold tracking-wide">{it.name}</p>
         {(it.class_level || it.exam) && (
-          <p className="text-sm text-[color:var(--me-muted)] mt-1">
+          <p className="text-sm text-[#334155] font-medium mt-1">
             {[it.class_level, it.exam].filter(Boolean).join(" · ")}
           </p>
         )}
         {it.rank_marks && (
-          <p className="mt-3 text-sm font-semibold" style={{ color: "var(--me-gold)" }}>{it.rank_marks}</p>
+          <p className="mt-2.5 text-sm font-bold text-[#115e3b]">{it.rank_marks}</p>
         )}
         {it.achievement && (
-          <p className="text-xs mt-2 text-[color:var(--me-muted)] leading-relaxed">{it.achievement}</p>
+          <p className="text-xs mt-2 text-[#475569] leading-relaxed">{it.achievement}</p>
         )}
       </div>
     </div>
@@ -392,19 +395,51 @@ function ItemCard({ source, it, st, onPlay, onImg }) {
       </div>
     </div>
   );
-  if (source === "videos") return (
-    <button className="me-card overflow-hidden text-left w-full group" style={cs} onClick={() => onPlay(it.youtube_url || it.video_file)} data-testid={`video-card-${it.id}`}>
-      <div className="aspect-video relative bg-black">
-        {(it.thumbnail || ytThumb(it.youtube_url)) && <img src={fileUrl(it.thumbnail) || ytThumb(it.youtube_url)} alt={it.title} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" loading="lazy" />}
-        <span className="absolute inset-0 flex items-center justify-center"><span className="w-14 h-14 rounded-full flex items-center justify-center" style={{ background: "var(--me-gold)" }}><Play size={20} className="text-[#0B132B] ml-1" /></span></span>
-      </div>
-      <div className="p-5">
-        {it.category && <p className="text-[10px] uppercase tracking-widest mb-2" style={{ color: "var(--me-gold)" }}>{it.category}</p>}
-        <p className="font-display text-xl text-[color:var(--me-ivory)]">{it.title}</p>
-        {it.description && <p className="text-sm text-[color:var(--me-muted)] mt-2 line-clamp-2">{it.description}</p>}
-      </div>
-    </button>
-  );
+  if (source === "videos") {
+    const thumbSrc = it.thumbnail ? fileUrl(it.thumbnail) : ytThumb(it.youtube_url);
+    return (
+      <button className="me-card overflow-hidden text-left w-full group rounded-xl" style={cs} onClick={() => onPlay(it.youtube_url || it.video_file)} data-testid={`video-card-${it.id}`}>
+        <div className="aspect-video relative overflow-hidden bg-gradient-to-br from-[#0f3d28] via-[#134e35] to-[#0a261a]">
+          {thumbSrc ? (
+            <img src={thumbSrc} alt={it.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+          ) : (
+            /* Auto-generated customized Math Empire Video Thumbnail */
+            <div className="absolute inset-0 p-4 flex items-center justify-between gap-3">
+              <div className="flex flex-col justify-between h-full min-w-0 z-10 max-w-[65%]">
+                <div className="flex items-center gap-2">
+                  <img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-8 h-8 rounded-full bg-white p-0.5 object-contain shadow" />
+                  <span className="me-keep-color text-[10px] font-bold uppercase tracking-widest" style={{ color: "#fde68a" }}>
+                    {it.category || "Math Empire"}
+                  </span>
+                </div>
+                <p className="me-keep-color font-display text-base sm:text-lg font-bold leading-snug line-clamp-2 drop-shadow" style={{ color: "#ffffff" }}>
+                  {it.title}
+                </p>
+                <span className="me-keep-color text-[10px] font-medium" style={{ color: "#d1fae5" }}>
+                  Dr. Subrata Saha
+                </span>
+              </div>
+              <img
+                src={fileUrl("/brand/founder.jpg")}
+                alt="Dr. Subrata Saha"
+                className="w-20 h-24 sm:w-24 sm:h-28 rounded-xl object-cover object-top border-2 border-[#e6c65a]/80 shadow-lg shrink-0"
+              />
+            </div>
+          )}
+          <span className="absolute inset-0 flex items-center justify-center bg-black/15 group-hover:bg-black/25 transition-colors">
+            <span className="w-12 h-12 rounded-full flex items-center justify-center shadow-xl border-2 border-white/80" style={{ background: "#115e3b" }}>
+              <Play size={18} className="text-white ml-0.5" />
+            </span>
+          </span>
+        </div>
+        <div className="p-5 bg-white">
+          {it.category && <p className="text-[10px] uppercase tracking-widest font-semibold text-[#9a6e10] mb-1.5">{it.category}</p>}
+          <p className="font-display text-xl text-[#0f291e] font-bold">{it.title}</p>
+          {it.description && <p className="text-sm text-[#475569] mt-2 line-clamp-2">{it.description}</p>}
+        </div>
+      </button>
+    );
+  }
   if (source === "gallery") return (
     <button className="me-card overflow-hidden w-full text-left group" style={cs} onClick={() => (it.type === "video" ? onPlay(it.video_url) : onImg(it))} data-testid={`gallery-item-${it.id}`}>
       <div className="aspect-[4/3] relative bg-black overflow-hidden">
@@ -506,28 +541,50 @@ function ItemCard({ source, it, st, onPlay, onImg }) {
   }
   const courseCover = it.image || it.thumbnail;
   return (
-    <div className="me-card overflow-hidden flex flex-col h-full" style={cs} data-testid={`course-card-${it.id}`}>
+    <div className="me-card overflow-hidden flex flex-col h-full rounded-xl" style={cs} data-testid={`course-card-${it.id}`}>
       {courseCover ? (
-        <img src={fileUrl(courseCover)} alt={it.title} className="w-full aspect-video object-cover" loading="lazy" />
+        <div className="relative aspect-video overflow-hidden bg-[#eef3ef]">
+          <img src={fileUrl(courseCover)} alt={it.title} className="w-full h-full object-cover" loading="lazy" />
+          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 bg-white/95 rounded-full px-2 py-1 shadow-sm border border-[#d8d0bf]">
+            <img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-5 h-5 rounded-full object-contain" />
+            <span className="text-[9px] font-bold uppercase tracking-wider text-[#0f291e]">Math Empire</span>
+          </div>
+        </div>
       ) : (
-        <div className="w-full aspect-video me-math-bg bg-gradient-to-br from-[#141B18] to-[#0A0E0D] flex flex-col items-center justify-center border-b border-[#D4AF37]/15">
-          <GraduationCap size={36} style={{ color: "var(--me-gold)" }} />
-          <p className="text-[11px] uppercase tracking-[0.25em] mt-2" style={{ color: "var(--me-gold)" }}>
-            {it.category || "Mathematics"}
-          </p>
+        /* Branded Phone-Mockup Course Cover with Math Empire Logo & Sir's Photo */
+        <div className="w-full aspect-video bg-gradient-to-br from-[#eef4f0] via-[#f6f2e9] to-[#e6dfd0] flex items-center justify-center p-3 border-b border-[#d8d0bf] relative overflow-hidden">
+          <div className="flex items-center gap-3 w-full max-w-[300px]">
+            {/* Phone Frame */}
+            <div className="w-24 h-36 rounded-2xl bg-[#0f291e] p-1.5 shadow-xl border-2 border-[#c8a232]/70 shrink-0 flex flex-col items-center justify-between">
+              <div className="w-8 h-1 rounded-full bg-white/30 mt-0.5" />
+              <div className="w-full flex-1 mt-1 rounded-xl bg-white overflow-hidden flex flex-col items-center justify-between p-1.5 text-center">
+                <img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-7 h-7 rounded-full object-contain" />
+                <img src={fileUrl("/brand/founder.jpg")} alt="Dr. Subrata Saha" className="w-12 h-14 rounded-lg object-cover object-top border border-[#115e3b]/30 shadow-sm" />
+                <span className="text-[7px] font-bold uppercase tracking-wider text-[#115e3b] leading-tight line-clamp-1">{it.title}</span>
+              </div>
+            </div>
+            {/* Course Badge */}
+            <div className="min-w-0 flex-1 space-y-1">
+              <span className="inline-block text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#115e3b] text-white me-keep-color" style={{ color: "#ffffff" }}>
+                {it.category || "Course"}
+              </span>
+              <p className="font-display text-lg font-bold text-[#0f291e] leading-tight line-clamp-2">{it.title}</p>
+              <p className="text-[10px] font-medium text-[#475569]">With Dr. Subrata Saha</p>
+            </div>
+          </div>
         </div>
       )}
-      <div className="p-6 flex flex-col flex-1">
-        <p className="text-[10px] uppercase tracking-widest" style={{ color: "var(--me-gold)" }}>
+      <div className="p-6 flex flex-col flex-1 bg-white">
+        <p className="text-[10px] uppercase tracking-widest font-semibold text-[#9a6e10]">
           {[it.category, it.class_level].filter(Boolean).join(" · ") || "Programme"}
         </p>
-        <p className="font-display text-3xl mt-2 text-[color:var(--me-ivory)]">{it.title}</p>
-        {it.subjects && <p className="text-xs text-[#D4AF37]/90 mt-1">{it.subjects}</p>}
-        {it.description && <p className="text-sm mt-3 text-[color:var(--me-muted)] flex-1 line-clamp-3">{it.description}</p>}
-        <div className="flex items-center justify-between mt-5 text-sm">
-          <span className="text-[color:var(--me-muted)]">{it.duration}</span>{it.fee && <b style={{ color: "var(--me-gold)" }}>{it.fee}</b>}
+        <p className="font-display text-2xl mt-1.5 text-[#0f291e] font-bold">{it.title}</p>
+        {it.subjects && <p className="text-xs font-medium text-[#115e3b] mt-1">{it.subjects}</p>}
+        {it.description && <p className="text-sm mt-2.5 text-[#475569] flex-1 line-clamp-3">{it.description}</p>}
+        <div className="flex items-center justify-between mt-4 pt-3 border-t border-[#e5dfd0] text-sm">
+          <span className="text-[#475569] font-medium">{it.duration}</span>{it.fee && <b className="text-[#115e3b]">{it.fee}</b>}
         </div>
-        <div className="grid grid-cols-2 gap-2 mt-5">
+        <div className="grid grid-cols-2 gap-2 mt-4">
           <Link to={`/course/${it.id}`} className="me-btn me-btn-ghost !py-2 !px-3 justify-center text-xs" data-testid={`course-details-${it.id}`}>Details</Link>
           <Link to={`/admission?course=${it.id}`} className="me-btn !py-2 !px-3 justify-center text-xs" data-testid={`course-apply-${it.id}`}>Apply</Link>
         </div>
