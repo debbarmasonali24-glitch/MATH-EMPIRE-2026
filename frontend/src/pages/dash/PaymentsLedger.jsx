@@ -261,9 +261,35 @@ export default function PaymentsLedger() {
                     </div>
                     <p className="text-xs text-[#64748b] font-mono-me">UTR: {e.utr} · Reported: {e.reported_status} · {fmtDate(e.created_at)}</p>
                     {e.ai_notes && (
-                      <p className="text-xs bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 mt-1">
-                        <b>AI Verdict: {e.ai_verdict} ({e.ai_confidence}%)</b> — {e.ai_notes}
-                      </p>
+                      <div className="text-xs bg-slate-50 border border-slate-200 rounded-md px-3 py-2 mt-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <b>AI Verdict: {e.ai_verdict} ({e.ai_confidence}%)</b>
+                          {e.ai_risk_level && (
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                              e.ai_risk_level === "LOW" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
+                              e.ai_risk_level === "MEDIUM" ? "bg-amber-50 text-amber-700 border-amber-200" :
+                              "bg-red-50 text-red-700 border-red-200"
+                            }`}>
+                              Risk: {e.ai_risk_level}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-slate-700">{e.ai_notes}</p>
+                        {Array.isArray(e.ai_checks) && e.ai_checks.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {e.ai_checks.map((ck, i) => (
+                              <span
+                                key={i}
+                                className={`text-[10px] px-2 py-0.5 rounded border ${
+                                  ck.ok ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"
+                                }`}
+                              >
+                                {ck.ok ? "✓" : "⚠"} {ck.label}: {ck.detail}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     )}
                     {e.screenshot_url && (
                       <a href={fileUrl(e.screenshot_url)} target="_blank" rel="noreferrer" className="text-xs text-[#0f766e] hover:underline inline-block mt-1">

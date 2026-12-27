@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes, Navigate, Link } from "react-router-dom";
 import { LayoutDashboard, FileUser, Users, UsersRound, ShieldCheck, ClipboardList, MessageSquare, Bell, BookOpen, Video, Image, Trophy, Award,
-  Library, Quote, Palette, ScrollText, DatabaseBackup, KeyRound, LogOut, Menu, FileText, FolderOpen, GraduationCap, ExternalLink, Search, Eye, ShieldAlert, ArrowLeft, Smartphone } from "lucide-react";
+  Library, Quote, Palette, ScrollText, DatabaseBackup, KeyRound, LogOut, Menu, FileText, FolderOpen, GraduationCap, ExternalLink, Search, Eye, ShieldAlert, ArrowLeft, Smartphone, Calendar, QrCode } from "lucide-react";
 import { useAuth, PANEL_NAMES } from "../../lib/auth";
 import CrudManager from "../../components/dash/CrudManager";
 import { CONTENT } from "../../components/dash/modules";
@@ -18,6 +18,8 @@ import { Logs, Backup } from "./Logs";
 import Designer from "./Designer";
 import AppControl, { ScorecardsAdmin } from "./AppControl";
 import PaymentsLedger from "./PaymentsLedger";
+import TimetableAdmin from "./TimetableAdmin";
+import AdminScannerModal from "../../components/dash/AdminScannerModal";
 import MasterAccessPanel from "../../components/dash/MasterAccessPanel";
 import FestivalLogo from "../../components/FestivalLogo";
 import { PasswordForm } from "../ChangePassword";
@@ -176,6 +178,7 @@ function MediaLibrary() {
 export default function Dashboard() {
   const { user, can, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const sa = user.role === "super_admin";
   const groups = [
     ["Overview", [["", "Dashboard", LayoutDashboard, true]]],
@@ -188,6 +191,7 @@ export default function Dashboard() {
     ]],
     ["Academics", [
       ["tests", "Online Tests", ClipboardList, can("manage_tests", "restore_exams")],
+      ["timetable", "Timetable", Calendar, sa || ["admin", "management", "teacher"].includes(user.role)],
       ["scorecards", "Scorecards (Top 3)", Trophy, sa || can("manage_tests", "manage_students")],
       ["payments", "Fees AI & Face Lock", ShieldCheck, sa || ["admin", "management", "teacher"].includes(user.role)],
       ...["courses", "videos", "questionPapers", "materials"].map((k) => [k, CONTENT[k].title, ICONS[k], can(CONTENT[k].perm)]),
@@ -243,6 +247,16 @@ export default function Dashboard() {
           <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu" data-testid="dash-menu-toggle"><Menu /></button>
           <p className="hidden lg:block text-xs uppercase tracking-[0.25em] text-[#9AA3B8]">{PANEL_NAMES[user.role] || `${user.role_name} Panel`}</p>
           <div className="flex items-center gap-3">
+            {sa && !user._master_access && (
+              <button
+                type="button"
+                onClick={() => setScannerOpen(true)}
+                className="text-xs px-3 py-2 rounded border border-teal-500/40 text-teal-300 hover:bg-teal-500/10 flex items-center gap-1.5 whitespace-nowrap"
+                data-testid="admin-scanner-open"
+              >
+                <QrCode size={14} /> Admin Scanner
+              </button>
+            )}
             <MasterAccessPanel user={user} />
             <Link to="/" target="_blank" rel="noreferrer" className="text-xs text-[#9AA3B8] hover:text-[#D4AF37] flex items-center gap-1"><ExternalLink size={13} /> View website</Link>
             <NotificationBell />
@@ -264,6 +278,7 @@ export default function Dashboard() {
             <Route path="roles" element={<Roles />} />
             <Route path="groups" element={<Groups />} />
             <Route path="tests" element={<Tests />} />
+            <Route path="timetable" element={<TimetableAdmin />} />
             <Route path="scorecards" element={<ScorecardsAdmin />} />
             <Route path="payments" element={<PaymentsLedger />} />
             {sa && <Route path="app-control" element={<AppControl />} />}
@@ -286,6 +301,7 @@ export default function Dashboard() {
         </main>
       </div>
       <AlertWatcher />
+      <AdminScannerModal open={scannerOpen} onClose={() => setScannerOpen(false)} />
     </div>
   );
 }

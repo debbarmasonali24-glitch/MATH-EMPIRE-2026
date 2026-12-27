@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { User, Video, FileText, FolderOpen, ClipboardList, Trophy, MessageSquare, Bell, KeyRound, LogOut, Play, ShieldAlert, Send, Menu, ScanFace, Smartphone, Medal, CheckCircle2, Camera, QrCode } from "lucide-react";
+import { User, Video, FileText, FolderOpen, ClipboardList, Trophy, MessageSquare, Bell, KeyRound, LogOut, Play, ShieldAlert, Send, Menu, ScanFace, Smartphone, Medal, CheckCircle2, Camera, QrCode, Calendar } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, fmtDate, privateUrl, ytThumb, ytId, fileUrl } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -11,10 +11,12 @@ import MathText from "../../components/MathText";
 import { RankCard } from "../../components/site/ScorecardSection";
 import AppDownloadSection from "../../components/site/AppDownloadSection";
 import StudentFeesTab from "./StudentFeesTab";
+import StudentTimetableTab from "./StudentTimetableTab";
 import "./StudentPanelClassic.css";
 
 const TABS = [
   ["profile", "My Profile", User],
+  ["timetable", "Timetable", Calendar],
   ["fees", "Fees & QR Pay", QrCode],
   ["scorecards", "Scorecards (Top 3)", Medal],
   ["videos", "Classroom Videos", Video],
@@ -849,7 +851,7 @@ export default function StudentPanel() {
   };
   const visibleTabs = isApproved
     ? TABS
-    : TABS.filter(([k]) => ["profile", "fees", "face", "app", "password", "notifications"].includes(k));
+    : TABS.filter(([k]) => ["profile", "timetable", "fees", "face", "app", "password", "notifications"].includes(k));
   const lockedView = (
     <Panel className="p-8 text-center space-y-3" data-testid="student-restricted-notice">
       <ShieldAlert size={42} className="mx-auto text-amber-400" />
@@ -865,6 +867,7 @@ export default function StudentPanel() {
   );
   const views = {
     profile: <Profile />,
+    timetable: <StudentTimetableTab />,
     fees: <StudentFeesTab />,
     scorecards: isApproved ? <ScorecardsTab /> : lockedView,
     videos: isApproved ? <Videos /> : lockedView,

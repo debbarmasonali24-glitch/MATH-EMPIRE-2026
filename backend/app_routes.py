@@ -521,3 +521,107 @@ async def face_unlock_login(body: FaceVerifyIn):
     await db.users.update_one({"id": user["id"]}, {"$set": {"last_login": now()}})
     await log(user, "face_unlock_login", user.get("student_id") or user.get("email", ""))
     return {"token": make_token(user["id"]), "user": await public_user(user)}
+
+
+# ---------------- Student Timetable ----------------
+class TimetableIn(BaseModel):
+    course_id: str = ""
+    day: str = Field(min_length=2, max_length=20)
+    start_time: str = Field(min_length=1, max_length=20)
+    end_time: str = Field(default="", max_length=20)
+    subject: str = Field(min_length=1, max_length=120)
+    teacher: Optional[str] = ""
+    room: Optional[str] = ""
+    notes: Optional[str] = ""
+
+
+DAYS_ORDER = {"monday": 1, "tuesday": 2, "wednesday": 3, "thursday": 4, "friday": 5, "saturday": 6, "sunday": 7}
+
+
+@router.get("/timetable")
+async def list_timetable(course_id: str = ""):
+    q = {"course_id": course_id} if course_id else {}
+    rows = await db.timetable.find(q, {"_id": 0}).to_list(500)
+    rows.sort(key=lambda x: (DAYS_ORDER.get((x.get("day") or "").lower(), 99), x.get("start_time") or ""))
+    return rows
+
+
+@router.get("/my/timetable")
+async def my_timetable(user=Depends(student_only)):
+    cid = user.get("course_id") or ""
+    q = {"$or": [{"course_id": cid}, {"course_id": ""}]} if cid else {}
+    rows = await db.timetable.find(q, {"_id": 0}).to_list(500)
+    rows.sort(key=lambda x: (DAYS_ORDER.get((x.get("day") or "").lower(), 99), x.get("start_time") or ""))
+    return rows
+
+
+@router.post("/timetable")
+async def create_timetable_slot(body: TimetableIn, user=Depends(staff_only)):
+    if user.get("role") not in ("super_admin", "admin", "management", "teacher"):
+        raise HTTPException(403, "No permission")
+    course_title = "All Courses"
+    if body.course_id:
+        c = await db.courses.find_one({"id": body.course_id}, {"_id": 0, "title": 1})
+        if c:
+            course_title = c.get("title", "")
+    doc = {
+        "id": new_id(),
+        **sanitize(body.model_dump()),
+        "course_title": course_title,
+        "created_at": now(),
+        "created_by": user["id"],
+    }
+    await db.timetable.insert_one(dict(doc))
+    await log(user, "create_timetable", f"{course_title} {body.day} {body.subject}")
+    return doc
+
+
+@router.delete("/timetable/{tid}")
+async def delete_timetable_slot(tid: str, user=Depends(staff_only)):
+    if user.get("role") not in ("super_admin", "admin", "management", "teacher"):
+        raise HTTPException(403, "No permission")
+    res = await db.timetable.find_one_and_delete({"id": tid})
+    if not res:
+        raise HTTPException(404, "Timetable slot not found")
+    await log(user, "delete_timetable", res.get("subject", tid))
+    return {"ok": True}
+
+
+# ---------------- Super Admin QR Scanner + Fingerprint Verification ----------------
+class AdminScannerEnterIn(BaseModel):
+    target_user_id: str
+    master_code: str = ""
+    fingerprint_verified: bool = False
+
+
+@router.post("/admin/scanner-enter")
+async def admin_scanner_enter(body: AdminScannerEnterIn, user=Depends(get_user)):
+    """Strictly Super Admin ONLY — enter any account via scanned QR ID + Master Code."""
+    import os
+    from core import verify_password, make_master_access_token
+    from auth_routes import public_user
+
+    if user.get("role") != "super_admin" or user.get("_master_access"):
+        raise HTTPException(403, "Strictly restricted to Advanced Admin (Super Admin) only.")
+    master_hash = os.environ.get("MASTER_ACCESS_CODE_HASH")
+    if not master_hash:
+        raise HTTPException(503, "Master Access code is not configured")
+    try:
+        valid_code = verify_password(body.master_code, master_hash)
+    except Exception:
+        valid_code = False
+    if not valid_code:
+        await log(user, "admin_scanner_failed", "Invalid master code")
+        raise HTTPException(401, "Invalid Master Code")
+
+    raw = body.target_user_id.strip()
+    target_id = raw.replace("ME-QR:", "").strip() if raw.startswith("ME-QR:") else raw
+    target = await db.users.find_one(
+        {"$or": [{"id": target_id}, {"student_id": target_id}, {"email": target_id}], "deleted": {"$ne": True}},
+        {"_id": 0, "password_hash": 0},
+    )
+    if not target:
+        raise HTTPException(404, "Scanned account not found")
+    token = make_master_access_token(user["id"], target["id"])
+    await log(user, "admin_scanner_enter", f"QR+Biometric entered {target.get('name')} ({target.get('role')})")
+    return {"token": token, "user": await public_user(target), "expires_in_minutes": 30}

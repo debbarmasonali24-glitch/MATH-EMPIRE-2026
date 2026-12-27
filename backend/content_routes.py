@@ -1,7 +1,10 @@
+import io
 import re
 from typing import Optional
 
+from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query, Request, Response
+from motor.motor_asyncio import AsyncIOMotorGridFSBucket
 from pydantic import BaseModel
 
 from core import (db, now, new_id, clean, get_user, optional_user, need, has, is_staff, staff_only, log, notify,
@@ -132,15 +135,38 @@ async def _store(file: UploadFile, owner: str, public: bool, allowed=ALLOWED):
     if len(data) > limit * 1024 * 1024:
         raise HTTPException(400, f"File is too large (max {limit} MB)")
     fid = new_id()
-    path = f"{APP_NAME}/{'public' if public else 'private'}/{owner}/{fid}.{allowed[ctype]}"
+    filename = file.filename or f"{fid}.{allowed[ctype]}"
+    storage_path = f"{APP_NAME}/{'public' if public else 'private'}/{owner}/{fid}.{allowed[ctype]}"
+    gridfs_id = None
+    # Primary storage: MongoDB GridFS so uploads persist across ALL devices & restarts
     try:
-        result = put_object(path, data, ctype)
+        bucket = AsyncIOMotorGridFSBucket(db, bucket_name="uploads")
+        gid = await bucket.upload_from_stream(
+            filename,
+            io.BytesIO(data),
+            metadata={"file_id": fid, "content_type": ctype, "public": public, "owner": owner},
+        )
+        gridfs_id = str(gid)
     except Exception:
-        raise HTTPException(502, "Upload failed, please try again")
-    await db.files.insert_one({"id": fid, "storage_path": result["path"], "original_filename": file.filename,
-                               "content_type": ctype, "size": len(data), "public": public, "owner": owner,
-                               "is_deleted": False, "created_at": now()})
-    return {"id": fid, "url": f"/api/files/{fid}", "name": file.filename, "content_type": ctype}
+        # Fallback to local/remote disk storage if GridFS fails
+        try:
+            result = put_object(storage_path, data, ctype)
+            storage_path = result["path"]
+        except Exception:
+            raise HTTPException(502, "Upload failed, please try again")
+    await db.files.insert_one({
+        "id": fid,
+        "gridfs_id": gridfs_id,
+        "storage_path": storage_path,
+        "original_filename": filename,
+        "content_type": ctype,
+        "size": len(data),
+        "public": public,
+        "owner": owner,
+        "is_deleted": False,
+        "created_at": now(),
+    })
+    return {"id": fid, "url": f"/api/files/{fid}", "name": filename, "content_type": ctype, "persistent": bool(gridfs_id)}
 
 
 @router.post("/my/photo")
@@ -182,6 +208,12 @@ async def delete_file(fid: str, user=Depends(staff_only)):
     if not rec:
         raise HTTPException(404, "File not found")
     await db.files.update_one({"id": fid}, {"$set": {"is_deleted": True, "deleted_at": now()}})
+    if rec.get("gridfs_id"):
+        try:
+            bucket = AsyncIOMotorGridFSBucket(db, bucket_name="uploads")
+            await bucket.delete(ObjectId(rec["gridfs_id"]))
+        except Exception:
+            pass
     if not _use_remote_storage():
         try:
             target = _safe_upload_path(rec["storage_path"])
@@ -207,15 +239,28 @@ async def download(fid: str, request: Request, auth: str = ""):
             if rec["owner"] == "applicants":
                 raise HTTPException(403, "Not allowed")
             ensure_student_approved(user)
-    try:
-        data, ctype = get_object(rec["storage_path"])
-    except FileNotFoundError:
-        raise HTTPException(404, "File missing from storage")
-    except Exception:
-        raise HTTPException(502, "Could not load file")
-    headers = {"Cache-Control": "public, max-age=86400" if rec["public"] else "private, no-store",
-               "Content-Disposition": f'inline; filename="{re.sub(r"[^A-Za-z0-9._-]", "_", rec["original_filename"] or "file")}"'}
-    return Response(content=data, media_type=rec["content_type"] or ctype, headers=headers)
+    data = None
+    ctype = rec.get("content_type") or "application/octet-stream"
+    if rec.get("gridfs_id"):
+        try:
+            bucket = AsyncIOMotorGridFSBucket(db, bucket_name="uploads")
+            stream = await bucket.open_download_stream(ObjectId(rec["gridfs_id"]))
+            data = await stream.read()
+        except Exception:
+            data = None
+    if data is None:
+        try:
+            data, fallback_ctype = get_object(rec["storage_path"])
+            ctype = rec.get("content_type") or fallback_ctype
+        except FileNotFoundError:
+            raise HTTPException(404, "File missing from storage")
+        except Exception:
+            raise HTTPException(502, "Could not load file")
+    headers = {
+        "Cache-Control": "public, max-age=604800, immutable" if rec["public"] else "private, no-store",
+        "Content-Disposition": f'inline; filename="{re.sub(r"[^A-Za-z0-9._-]", "_", rec["original_filename"] or "file")}"',
+    }
+    return Response(content=data, media_type=ctype, headers=headers)
 
 
 # ---------------- stats ----------------

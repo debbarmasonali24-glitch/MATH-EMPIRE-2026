@@ -83,12 +83,12 @@ export default function ScorecardSection() {
   const active = boards.find((b) => b.course_id === selected) || boards[0];
 
   return (
-    <section id="scorecards" className="relative py-20 md:py-24 border-y border-[#D4AF37]/15" data-testid="public-scorecards">
+    <section id="scorecards" className="relative py-20 md:py-24 border-y border-slate-200 bg-white" data-testid="public-scorecards">
       <div className="max-w-[1200px] mx-auto px-6 md:px-10">
         <div className="text-center max-w-2xl mx-auto mb-10">
-          <p className="uppercase tracking-[0.28em] text-xs text-[#D4AF37] mb-3">Course Leaderboards</p>
-          <h2 className="font-display text-4xl sm:text-5xl text-[#FFFFF0]">Scorecards · 1st, 2nd & 3rd</h2>
-          <p className="mt-4 text-sm md:text-base text-[#A3ABA6]">
+          <p className="uppercase tracking-[0.24em] text-xs font-semibold text-[#0f766e] mb-3">Course Leaderboards</p>
+          <h2 className="font-display text-4xl sm:text-5xl text-[#0f172a]">Scorecards · 1st, 2nd & 3rd</h2>
+          <p className="mt-4 text-sm md:text-base text-[#475569]">
             Celebrating the top three performers across every Math Empire course.
           </p>
         </div>
@@ -101,8 +101,8 @@ export default function ScorecardSection() {
               onClick={() => setSelected(b.course_id)}
               className={`px-4 py-2 text-xs uppercase tracking-wider rounded-full border transition-colors ${
                 active.course_id === b.course_id
-                  ? "bg-[#D4AF37] text-[#0B132B] border-transparent font-semibold"
-                  : "border-[#D4AF37]/30 text-[#E6E4DA] hover:border-[#D4AF37]"
+                  ? "bg-[#0f766e] text-white border-[#0f766e] font-semibold"
+                  : "bg-white border-slate-300 text-slate-700 hover:border-[#0f766e]"
               }`}
               data-testid={`scorecard-tab-${b.course_id}`}
             >
@@ -113,7 +113,7 @@ export default function ScorecardSection() {
 
         <div className="grid md:grid-cols-3 gap-5">
           {active.winners.map((w, i) => (
-            <RankCard key={w.id || `${active.course_id}-${w.rank}-${i}`} entry={w} />
+            <RankCard key={w.id || `${active.course_id}-${w.rank}-${i}`} entry={w} light />
           ))}
         </div>
       </div>

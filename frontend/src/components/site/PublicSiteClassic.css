@@ -1,29 +1,76 @@
 /* =========================================================
-   Math Empire — Classic, Decent & Cool Public Website CSS
-   Scoped to .me-public-site (preserves Website Designer theme vars)
+   Math Empire — Classic, Decent & Professional LIGHT Theme
+   High-contrast dark text on crisp ivory/white surfaces
    ========================================================= */
 
 .me-public-site {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  /* Override dark Website Designer defaults to classic light academic theme */
+  --me-navy: #f8fafc;
+  --me-charcoal: #ffffff;
+  --me-ivory: #0f172a;
+  --me-gold: #0f766e;
+  --me-text: #1e293b;
+  --me-muted: #475569;
+  --me-btn-hover: #0d655e;
+  background: #f8fafc !important;
+  color: #1e293b !important;
 }
 
-/* Subtle refined header */
+/* Smooth page entrance */
+.me-public-site main {
+  animation: meSmoothIn 0.35s ease both;
+}
+@keyframes meSmoothIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Force light sections and legible dark text across all dynamic CMS sections */
+.me-public-site section {
+  background: #ffffff !important;
+  background-image: none !important;
+  color: #1e293b !important;
+  border-bottom: 1px solid #e2e8f0;
+}
+.me-public-site section:nth-of-type(even) {
+  background: #f8fafc !important;
+}
+.me-public-site h1,
+.me-public-site h2,
+.me-public-site h3,
+.me-public-site h4 {
+  color: #0f172a !important;
+  letter-spacing: 0.01em;
+}
+.me-public-site p,
+.me-public-site li,
+.me-public-site span,
+.me-public-site label {
+  color: inherit;
+}
+
+/* Header — crisp white frosted glass with navy border & clear links */
 .me-public-site header {
+  background: rgba(255, 255, 255, 0.94) !important;
+  color: #0f172a !important;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid color-mix(in srgb, var(--me-gold) 18%, transparent);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.22);
-  transition: background 0.25s ease, box-shadow 0.25s ease;
+  border-bottom: 1px solid #e2e8f0 !important;
+  box-shadow: 0 2px 16px rgba(15, 23, 42, 0.06);
 }
-
 .me-public-site header nav a {
   position: relative;
+  color: #334155 !important;
   font-weight: 500;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.015em;
 }
-
+.me-public-site header nav a:hover,
+.me-public-site header nav a[aria-current="page"] {
+  color: #0f766e !important;
+}
 .me-public-site header nav a[aria-current="page"]::after {
   content: "";
   position: absolute;
@@ -32,61 +79,70 @@
   bottom: -6px;
   height: 2px;
   border-radius: 999px;
-  background: var(--me-gold);
+  background: #0f766e;
 }
 
-/* Classic dignified headings */
-.me-public-site h1,
-.me-public-site h2 {
-  letter-spacing: 0.015em;
-}
-
-/* Refined cards (Courses, Toppers, Achievements, Testimonials, Videos) */
+/* Classic dignified light cards */
 .me-public-site .me-card {
-  border: 1px solid color-mix(in srgb, var(--me-gold) 20%, transparent);
-  background: color-mix(in srgb, var(--me-charcoal) 82%, transparent);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.65);
-  transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #1e293b !important;
+  box-shadow: 0 4px 18px -6px rgba(15, 23, 42, 0.08);
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
-
 .me-public-site .me-card:hover {
-  transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--me-gold) 52%, transparent);
-  box-shadow: 0 22px 44px -22px rgba(0, 0, 0, 0.78);
+  transform: translateY(-3px);
+  border-color: #0f766e !important;
+  box-shadow: 0 16px 32px -14px rgba(15, 23, 42, 0.14);
 }
 
-/* Classic polished buttons */
+/* Crisp accessible buttons */
 .me-public-site .me-btn {
+  background: #0f766e !important;
+  color: #ffffff !important;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--me-gold) 65%, transparent);
+  letter-spacing: 0.015em;
+  box-shadow: 0 4px 14px -6px rgba(15, 118, 110, 0.55);
 }
-
+.me-public-site .me-btn:hover {
+  background: #0d655e !important;
+  color: #ffffff !important;
+}
 .me-public-site .me-btn-ghost {
+  background: #ffffff !important;
+  color: #0f766e !important;
+  border: 1.5px solid #0f766e !important;
   box-shadow: none;
-  border-width: 1px;
 }
-
 .me-public-site .me-btn-ghost:hover {
-  border-color: var(--me-gold);
+  background: #f0fdfa !important;
+  color: #0f766e !important;
 }
 
-/* Clean footer */
+/* Clean light footer */
 .me-public-site footer {
-  border-top: 1px solid color-mix(in srgb, var(--me-gold) 22%, transparent);
+  background: #f1f5f9 !important;
+  color: #334155 !important;
+  border-top: 1px solid #cbd5e1 !important;
 }
-
 .me-public-site footer a {
-  color: color-mix(in srgb, var(--me-text) 82%, transparent);
-  transition: color 0.2s ease, transform 0.2s ease;
+  color: #334155 !important;
+  transition: color 0.2s ease;
 }
-
 .me-public-site footer a:hover {
-  color: var(--me-gold);
+  color: #0f766e !important;
 }
 
-/* WhatsApp floating button */
+/* Inputs inside public forms */
+.me-public-site input,
+.me-public-site select,
+.me-public-site textarea {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Keep WhatsApp float crisp */
 .me-public-site [data-testid="whatsapp-float-btn"] {
   box-shadow: 0 10px 26px rgba(37, 211, 102, 0.35);
 }
@@ -94,53 +150,7 @@
 /* Responsive polish */
 @media (max-width: 640px) {
   .me-public-site section {
-    padding-top: 4rem;
-    padding-bottom: 4rem;
+    padding-top: 3.5rem;
+    padding-bottom: 3.5rem;
   }
-}
-
-/* App download callout — follows the existing classic navy and gold identity. */
-.me-public-site .me-app-download {
-  background: linear-gradient(120deg, #101a32 0%, #14213d 55%, #101827 100%);
-  border-top: 1px solid color-mix(in srgb, var(--me-gold) 22%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--me-gold) 22%, transparent);
-}
-.me-public-site .me-app-download-glow {
-  position: absolute; width: 520px; height: 520px; right: -150px; top: -220px;
-  border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, color-mix(in srgb, var(--me-gold) 15%, transparent), transparent 68%);
-}
-.me-public-site .me-app-eyebrow { color: var(--me-gold); }
-.me-public-site .me-app-title { color: var(--me-ivory); }
-.me-public-site .me-app-copy, .me-public-site .me-app-note { color: var(--me-muted); }
-.me-public-site .me-app-store-button {
-  display: inline-flex; align-items: center; gap: 10px; min-height: 54px; padding: 10px 17px;
-  border: 1px solid color-mix(in srgb, var(--me-gold) 38%, transparent); border-radius: 8px;
-  color: var(--me-ivory); background: rgba(255,255,255,.055); font-weight: 650;
-  cursor: not-allowed; opacity: .82;
-}
-.me-public-site .me-app-store-button small { display: block; margin-left: 2px; color: var(--me-gold); font-size: 10px; font-weight: 500; }
-.me-public-site .me-app-store-button-muted { border-color: rgba(255,255,255,.18); }
-.me-public-site .me-app-preview {
-  width: min(100%, 310px); min-height: 340px; padding: 22px 25px 28px; text-align: center;
-  border: 1px solid color-mix(in srgb, var(--me-gold) 35%, transparent); border-radius: 28px;
-  background: linear-gradient(160deg, rgba(255,255,255,.09), rgba(255,255,255,.025));
-  box-shadow: 0 28px 70px rgba(0,0,0,.28); backdrop-filter: blur(12px);
-}
-.me-public-site .me-app-preview-top { display:flex; justify-content:center; gap:6px; margin-bottom:27px; }
-.me-public-site .me-app-preview-top span { width:5px; height:5px; border-radius:50%; background:var(--me-gold); opacity:.65; }
-.me-public-site .me-app-preview-icon {
-  width:82px; height:82px; margin:0 auto 18px; display:grid; place-items:center; border-radius:23px;
-  border:1px solid color-mix(in srgb, var(--me-gold) 55%, transparent); background:rgba(212,175,55,.09);
-}
-.me-public-site .me-app-preview-icon span { color:var(--me-gold); font-family:Georgia,serif; font-size:48px; }
-.me-public-site .me-app-preview-name { color:var(--me-ivory); letter-spacing:.2em; font-size:14px; font-weight:700; }
-.me-public-site .me-app-preview-tag { color:var(--me-gold); font-size:9px; letter-spacing:.2em; margin-top:6px; }
-.me-public-site .me-app-preview-line { height:1px; background:rgba(212,175,55,.2); margin:24px 0 18px; }
-.me-public-site .me-app-preview-feature { display:flex; align-items:center; justify-content:center; gap:9px; color:var(--me-muted); font-size:12px; margin-top:12px; }
-.me-public-site .me-app-preview-feature svg { color:var(--me-gold); }
-@media (max-width: 640px) {
-  .me-public-site .me-app-download { text-align:center; }
-  .me-public-site .me-app-store-button { justify-content:center; flex:1 1 100%; }
-  .me-public-site .me-app-preview { margin-top:4px; }
 }

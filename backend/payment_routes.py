@@ -93,25 +93,46 @@ async def _ai_analyze_payment(
     course_id: str = "",
 ) -> dict:
     """
-    AI Accounts Department verifier:
-    Validates UTR structure, duplicate UTRs, expected fee amount, and proof presence.
-    Also sets a deterministic confidence score and ledger recommendation.
+    Upgraded AI Accounts Department Fraud & Ledger Verifier:
+    - NPCI 12-digit UPI UTR / IMPS / NEFT format detection
+    - Dummy / sequential / repeated digit UTR fraud detection
+    - Cross-student duplicate UTR check
+    - Course-specific fee schedule variance scoring
+    - Proof screenshot presence check
+    - Structured risk_level + ai_checks audit trail
     """
     notes = []
+    checks = []
     score = 100
-    utr_clean = (utr or "").strip().upper()
+    utr_clean = re.sub(r"\s+", "", (utr or "").strip().upper())
 
     if not utr_clean:
         notes.append("Missing UTR / transaction reference number.")
-        score -= 45
+        checks.append({"label": "UTR Format", "ok": False, "detail": "Missing"})
+        score -= 50
+    elif len(set(utr_clean)) <= 2 and len(utr_clean) >= 6:
+        notes.append("Suspicious repeated-digit dummy UTR detected.")
+        checks.append({"label": "Fraud Pattern", "ok": False, "detail": "Repeated digits"})
+        score -= 65
+    elif utr_clean in ("123456789012", "012345678901", "987654321098", "1234567890", "111111111111", "000000000000"):
+        notes.append("Known fake/sequential UTR pattern detected.")
+        checks.append({"label": "Fraud Pattern", "ok": False, "detail": "Sequential dummy UTR"})
+        score -= 75
     elif re.fullmatch(r"\d{12}", utr_clean):
-        notes.append("Valid 12-digit UPI UTR format detected.")
-    elif re.fullmatch(r"[A-Z0-9]{8,22}", utr_clean):
-        notes.append("Valid alphanumeric bank/UPI reference format.")
+        notes.append("Valid 12-digit NPCI UPI UTR format.")
+        checks.append({"label": "UTR Format", "ok": True, "detail": "12-digit UPI UTR"})
+    elif re.fullmatch(r"[A-Z]{2,5}[0-9A-Z]{6,18}", utr_clean):
+        notes.append("Valid bank/IMPS/NEFT alphanumeric reference.")
+        checks.append({"label": "UTR Format", "ok": True, "detail": "Bank reference"})
         score -= 5
+    elif re.fullmatch(r"[A-Z0-9]{8,22}", utr_clean):
+        notes.append("Acceptable alphanumeric reference — verify bank alert.")
+        checks.append({"label": "UTR Format", "ok": True, "detail": "Alphanumeric ref"})
+        score -= 10
     else:
-        notes.append("Unusual UTR format — manual verification recommended.")
-        score -= 25
+        notes.append("Unusual UTR format — manual verification required.")
+        checks.append({"label": "UTR Format", "ok": False, "detail": "Invalid format"})
+        score -= 30
 
     if utr_clean:
         dup_q = {"utr": {"$regex": f"^{re.escape(utr_clean)}$", "$options": "i"}}
@@ -119,16 +140,22 @@ async def _ai_analyze_payment(
             dup_q["id"] = {"$ne": exclude_id}
         dup = await db.fee_ledger.find_one(dup_q, {"_id": 0, "id": 1, "student_name": 1, "status": 1})
         if dup and reported_status != "SUCCESS":
-            notes.append(f"Duplicate UTR already in ledger ({dup.get('student_name')} · {dup.get('status')}).")
-            score -= 50
+            notes.append(f"DUPLICATE UTR alert: already in ledger ({dup.get('student_name')} · {dup.get('status')}).")
+            checks.append({"label": "Duplicate Check", "ok": False, "detail": f"Matches {dup.get('student_name')}"})
+            score -= 60
         elif dup:
             notes.append(f"Matched existing UTR record for {dup.get('student_name')} ({dup.get('status')}).")
+            checks.append({"label": "Duplicate Check", "ok": True, "detail": f"Follow-up for {dup.get('student_name')}"})
+        else:
+            checks.append({"label": "Duplicate Check", "ok": True, "detail": "Unique UTR"})
 
     if not screenshot_url:
         notes.append("No payment screenshot attached.")
+        checks.append({"label": "Payment Proof", "ok": False, "detail": "Missing screenshot"})
         score -= 30
     else:
-        notes.append("Payment screenshot attached and archived in ledger.")
+        notes.append("Payment screenshot attached and archived persistently.")
+        checks.append({"label": "Payment Proof", "ok": True, "detail": "Screenshot attached"})
 
     sched = _fee_schedule_for_course(settings, course_id)
     expected_map = {
@@ -139,20 +166,34 @@ async def _ai_analyze_payment(
     expected = expected_map.get(fee_type, 0)
     if amount <= 0:
         notes.append("Invalid payment amount (must be > ₹0).")
-        score -= 40
+        checks.append({"label": "Amount Match", "ok": False, "detail": "Invalid amount"})
+        score -= 45
     elif expected > 0 and abs(amount - expected) < 0.5:
         notes.append(f"Exact match with {fee_type.title()} Fee schedule (₹{expected:.0f}).")
+        checks.append({"label": "Amount Match", "ok": True, "detail": f"Exact ₹{expected:.0f}"})
     elif expected > 0:
-        notes.append(f"Amount ₹{amount:.0f} differs from default {fee_type.title()} Fee (₹{expected:.0f}).")
-        score -= 10
+        diff = amount - expected
+        pct = abs(diff) / expected * 100
+        notes.append(f"Amount ₹{amount:.0f} differs from {fee_type.title()} Fee (₹{expected:.0f}, {diff:+.0f} / {pct:.1f}%).")
+        checks.append({"label": "Amount Match", "ok": pct <= 15, "detail": f"{diff:+.0f} variance"})
+        score -= 10 if pct <= 15 else 25
 
     score = max(5, min(100, score))
+    if score >= 82:
+        risk_level = "LOW"
+    elif score >= 58:
+        risk_level = "MEDIUM"
+    elif score >= 35:
+        risk_level = "HIGH"
+    else:
+        risk_level = "CRITICAL"
+
     if reported_status in ("PENDING", "FAILED"):
         verdict = "HOLD_IN_WALLET"
         notes.append("Credited to Student Pending Fees Wallet. 12h & 24h screenshot reminders scheduled.")
-    elif score >= 80:
+    elif score >= 82:
         verdict = "LIKELY_VERIFIED"
-    elif score >= 50:
+    elif score >= 55:
         verdict = "REVIEW_REQUIRED"
     else:
         verdict = "FLAGGED"
@@ -160,6 +201,8 @@ async def _ai_analyze_payment(
     return {
         "ai_verdict": verdict,
         "ai_confidence": score,
+        "ai_risk_level": risk_level,
+        "ai_checks": checks,
         "ai_notes": " ".join(notes),
         "ai_checked_at": now(),
     }

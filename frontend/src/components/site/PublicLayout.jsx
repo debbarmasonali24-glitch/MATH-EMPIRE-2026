@@ -66,14 +66,13 @@ export function SiteHeader({ settings, pages, preview }) {
         <nav className="hidden xl:flex items-center gap-3.5 2xl:gap-5 min-w-0">
           {nav.map((p) => <NavLink key={p.slug} to={link(p)} end className={cls} data-testid={`nav-${p.slug}`}>{p.title}</NavLink>)}
           {h.showAdmission !== false && <NavLink to="/admission" className={cls} data-testid="nav-admission">Admission</NavLink>}
-          <button
-            type="button"
-            onClick={goToApp}
-            className="text-[13px] whitespace-nowrap inline-flex items-center gap-1 transition-colors text-[color:var(--me-gold)] hover:opacity-80 cursor-pointer"
+          <Link
+            to="/app"
+            className="text-[13px] whitespace-nowrap inline-flex items-center gap-1 font-semibold transition-colors text-[#0f766e] hover:opacity-80"
             data-testid="nav-download-app"
           >
-            <Download size={13} /> Get App
-          </button>
+            <Download size={13} /> App
+          </Link>
         </nav>
         <div className="hidden xl:flex items-center gap-3 shrink-0">
           <Link to={user ? (user.role === "student" ? "/student" : "/dashboard") : "/login"} className="text-[13px] whitespace-nowrap font-medium hover:text-[color:var(--me-gold)] transition-colors" data-testid="nav-login">
@@ -84,12 +83,12 @@ export function SiteHeader({ settings, pages, preview }) {
         <button className="xl:hidden shrink-0" onClick={() => setOpen(!open)} aria-label="Toggle menu" data-testid="mobile-menu-toggle">{open ? <X /> : <Menu />}</button>
       </div>
       {open && (
-        <div className="xl:hidden px-6 pb-6 pt-2 flex flex-col gap-3.5 bg-[color:var(--me-navy)] border-t border-[#D4AF37]/15 max-h-[calc(100vh-5rem)] overflow-y-auto" data-testid="mobile-menu">
+        <div className="xl:hidden px-6 pb-6 pt-2 flex flex-col gap-3.5 bg-white border-t border-slate-200 max-h-[calc(100vh-5rem)] overflow-y-auto" data-testid="mobile-menu">
           {nav.map((p) => <NavLink key={p.slug} to={link(p)} end className={cls} onClick={() => setOpen(false)}>{p.title}</NavLink>)}
           <NavLink to="/admission" className={cls} onClick={() => setOpen(false)}>Student Admission</NavLink>
-          <button type="button" onClick={goToApp} className="text-left text-sm inline-flex items-center gap-1.5 text-[color:var(--me-gold)]" data-testid="mobile-nav-download-app">
-            <Download size={14} /> Download Our App
-          </button>
+          <Link to="/app" className="text-left text-sm font-semibold inline-flex items-center gap-1.5 text-[#0f766e]" onClick={() => setOpen(false)} data-testid="mobile-nav-download-app">
+            <Download size={14} /> Official App Download
+          </Link>
           <Link to={user ? (user.role === "student" ? "/student" : "/dashboard") : "/login"} className="me-btn justify-center mt-1" onClick={() => setOpen(false)}>
             {user ? "My Panel" : "Login"}
           </Link>
@@ -113,7 +112,7 @@ export function SiteFooter({ settings, pages }) {
         <div className="grid grid-cols-2 gap-2 text-sm">
           {pages.filter((p) => p.show_in_nav).map((p) => <Link key={p.slug} to={p.slug === "home" ? "/" : `/${p.slug}`} className="hover:text-[color:var(--me-gold)]">{p.title}</Link>)}
           <Link to="/admission" className="hover:text-[color:var(--me-gold)]">Student Admission</Link>
-          <button type="button" onClick={goToApp} className="text-left hover:text-[color:var(--me-gold)] cursor-pointer">Download Our App</button>
+          <Link to="/app" className="text-left hover:text-[#0f766e] font-medium">Official App Download</Link>
           <Link to="/login" className="hover:text-[color:var(--me-gold)]">Login</Link>
         </div>
         <div className="text-sm space-y-2 text-[color:var(--me-muted)]">

@@ -123,86 +123,66 @@ export default function AppDownloadSection({ settings = {}, compact = false }) {
   }
 
   return (
-    <section id="download-app" className="relative overflow-hidden py-20 md:py-24 scroll-mt-24 border-t border-[#D4AF37]/15" data-testid="public-app-download">
-      <div className="absolute inset-0 me-hero-glow pointer-events-none opacity-60" />
+    <section id="download-app" className="relative overflow-hidden py-20 md:py-24 scroll-mt-24 border-t border-slate-200 bg-[#f8fafc]" data-testid="public-app-download">
       <div className="relative max-w-[1200px] mx-auto px-6 md:px-10">
         {merged.live_announcement && (
-          <div className="mb-8 rounded-lg border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-3 text-sm text-[#FFFFF0] flex items-center gap-2">
-            <Sparkles size={16} className="text-[#D4AF37] shrink-0" />
+          <div className="mb-8 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900 flex items-center gap-2">
+            <Sparkles size={16} className="text-[#0f766e] shrink-0" />
             <span>{merged.live_announcement}</span>
           </div>
         )}
         <div className="grid lg:grid-cols-[1.2fr_0.8fr] gap-12 items-center">
           <div>
-            <p className="uppercase tracking-[0.28em] text-xs mb-4 text-[#D4AF37]">
+            <p className="uppercase tracking-[0.22em] text-xs font-semibold mb-3 text-[#0f766e]">
               Official Mobile App · v{merged.version}{merged.file_size ? ` · ${merged.file_size}` : ""}
             </p>
-            <h2 className="font-display text-4xl sm:text-5xl leading-tight text-[#FFFFF0]">
+            <h2 className="font-display text-4xl sm:text-5xl leading-tight text-[#0f172a]">
               Math Empire in your pocket.
             </h2>
-            <p className="mt-5 max-w-2xl text-base md:text-lg leading-relaxed text-[#A3ABA6]">
+            <p className="mt-5 max-w-2xl text-base md:text-lg leading-relaxed text-[#475569]">
               {merged.release_notes}
             </p>
 
-            <div className="mt-7 grid sm:grid-cols-2 gap-3 text-sm text-[#E6E4DA]">
-              <div className="flex items-center gap-2.5"><ScanFace size={18} className="text-[#D4AF37]" /> Biometric Face Unlock</div>
-              <div className="flex items-center gap-2.5"><Trophy size={18} className="text-[#D4AF37]" /> 1st, 2nd & 3rd Scorecards</div>
-              <div className="flex items-center gap-2.5"><ShieldCheck size={18} className="text-[#D4AF37]" /> Proctored Online Tests</div>
-              <div className="flex items-center gap-2.5"><Smartphone size={18} className="text-[#D4AF37]" /> Installable Android / PWA</div>
+            <div className="mt-7 grid sm:grid-cols-2 gap-3 text-sm text-[#334155]">
+              <div className="flex items-center gap-2.5"><ScanFace size={18} className="text-[#0f766e]" /> Biometric Face Unlock</div>
+              <div className="flex items-center gap-2.5"><Trophy size={18} className="text-[#b45309]" /> 1st, 2nd & 3rd Scorecards</div>
+              <div className="flex items-center gap-2.5"><ShieldCheck size={18} className="text-[#0f766e]" /> Timetable & AI QR Fees</div>
+              <div className="flex items-center gap-2.5"><Smartphone size={18} className="text-[#0f766e]" /> Direct Android APK</div>
             </div>
 
             <div className="mt-8 flex flex-wrap gap-3">
-              {apkUrl ? (
-                <a
-                  href={apkUrl}
-                  download="MathEmpire-Student.apk"
-                  className="me-btn"
-                  data-testid="app-apk-download"
-                >
-                  <Download size={18} /> Download Android APK
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleInstallPwa}
-                  className="me-btn"
-                  data-testid="app-apk-coming-soon"
-                >
-                  <Download size={18} /> {installPrompt ? "Install Student App" : "Install Web App (Android / iOS)"}
-                </button>
-              )}
-              {playStoreUrl ? (
-                <a
-                  href={playStoreUrl}
-                  className="me-btn me-btn-ghost"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="app-playstore-download"
-                >
-                  <PlayCircle size={18} /> Google Play
-                </a>
-              ) : merged.pwa_install_enabled && apkUrl ? (
-                <button type="button" onClick={handleInstallPwa} className="me-btn me-btn-ghost">
-                  <Smartphone size={18} /> Install Web App
-                </button>
-              ) : null}
+              <a
+                href={apkUrl}
+                download="MathEmpire-Student.apk"
+                className="me-btn"
+                data-testid="app-apk-download"
+              >
+                <Download size={18} /> Download Android APK
+              </a>
+              <a
+                href="#/app"
+                className="me-btn me-btn-ghost"
+                data-testid="app-official-page-link"
+              >
+                <PlayCircle size={18} /> Open Official App Page
+              </a>
             </div>
-            <p className="mt-4 text-xs text-[#A3ABA6]">
-              App links, version, Face Unlock policy, and announcements are managed directly from Advanced Admin.
+            <p className="mt-4 text-xs text-[#64748b]">
+              Official direct release from Math Empire — no account needed to download.
             </p>
           </div>
 
-          <div className="me-card p-7 text-center max-w-sm mx-auto w-full">
+          <div className="me-card p-7 text-center max-w-sm mx-auto w-full rounded-2xl">
             <img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-16 h-16 mx-auto mb-3 object-contain" />
-            <p className="font-display text-2xl text-[#FFFFF0] tracking-wider">MATH EMPIRE</p>
-            <p className="text-[10px] uppercase tracking-[0.28em] text-[#D4AF37] mt-1">Student Portal App</p>
+            <p className="font-display text-2xl text-[#0f172a] font-bold tracking-wider">MATH EMPIRE</p>
+            <p className="text-[10px] uppercase tracking-[0.26em] text-[#0f766e] font-semibold mt-1">Student Portal App</p>
             {qrSrc && (
-              <div className="mt-6 bg-white rounded-xl p-3 inline-block shadow-lg">
+              <div className="mt-6 bg-white rounded-xl p-3 inline-block border border-slate-200 shadow-sm">
                 <img src={qrSrc} alt="Scan QR to download app" className="w-36 h-36" />
               </div>
             )}
-            <p className="mt-4 text-xs text-[#A3ABA6] flex items-center justify-center gap-1.5">
-              <QrCode size={14} className="text-[#D4AF37]" /> Scan with phone camera to open or download
+            <p className="mt-4 text-xs text-[#475569] flex items-center justify-center gap-1.5">
+              <QrCode size={14} className="text-[#0f766e]" /> Scan with phone camera to download
             </p>
           </div>
         </div>

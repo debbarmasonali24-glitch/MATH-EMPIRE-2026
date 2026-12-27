@@ -34,12 +34,20 @@ export function loadFont(name) {
 }
 
 export function SiteProvider({ children }) {
-  const [site, setSite] = useState(null);
+  const [site, setSite] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem("me_site_cache");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
   const [error, setError] = useState(false);
   const load = useCallback(async () => {
     try {
       const { data } = await api.get("/site/public");
       setSite(data);
+      try { sessionStorage.setItem("me_site_cache", JSON.stringify(data)); } catch {}
       loadFont(data.settings.theme?.headingFont);
       loadFont(data.settings.theme?.bodyFont);
     } catch {
