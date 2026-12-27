@@ -84,6 +84,39 @@ export default function OfficialAppPage() {
             </p>
           </div>
         </div>
+
+        {/* Dedicated Staff APKs */}
+        <div className="grid sm:grid-cols-2 gap-5">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-blue-700">Advanced Admin Only</p>
+            <h3 className="font-display text-xl font-bold text-[#0f172a]">Admin QR &amp; Fingerprint Scanner APK</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Dedicated mobile scanner for Super Admin with Student/Staff QR directory, Call/WhatsApp/Message actions, Notifications, and biometric verification.
+            </p>
+            <a
+              href="https://github.com/debbarmasonali24-glitch/MATH-EMPIRE-2026/releases/latest/download/MathEmpire-Admin-Scanner.apk"
+              download="MathEmpire-Admin-Scanner.apk"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+            >
+              <Download size={15} /> Download Admin Scanner APK
+            </a>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#0f766e]">Teachers &amp; Staff</p>
+            <h3 className="font-display text-xl font-bold text-[#0f172a]">Paper &amp; Notes Scanner APK</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Click photos of question papers or notes directly from your camera, select course and date/time, and publish straight to students.
+            </p>
+            <a
+              href="https://github.com/debbarmasonali24-glitch/MATH-EMPIRE-2026/releases/latest/download/MathEmpire-Paper-Scanner.apk"
+              download="MathEmpire-Paper-Scanner.apk"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0f766e] hover:bg-[#0d655e] text-white text-xs font-semibold"
+            >
+              <Download size={15} /> Download Paper Scanner APK
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   );

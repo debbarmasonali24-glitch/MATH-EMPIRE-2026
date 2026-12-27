@@ -1,4 +1,4 @@
-name: Build Math Empire Android APK
+name: Build Math Empire Android APKs
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 jobs:
-  build-apk:
+  build-apks:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -29,12 +29,15 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Set up Python for app icon generation
+      - name: Set up Python for icons & manifest
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Build frontend web bundle
+      - name: Install Pillow for app icons
+        run: python -m pip install --quiet pillow
+
+      - name: Build frontend web bundle once
         working-directory: frontend
         env:
           CI: "false"
@@ -42,22 +45,65 @@ jobs:
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Install Capacitor & add Android project
+      - name: Install Capacitor deps
         working-directory: mobile-app
-        run: |
-          npm install
-          npx cap add android
-          npx cap sync android
+        run: npm install
 
-      - name: Add Camera & Notification permissions to AndroidManifest.xml
+      - name: Build all 3 APKs (Student, Admin Scanner, Paper Scanner)
         run: |
-          python - <<'PY'
+          set -e
+          mkdir -p out-apks
+
+          build_variant() {
+            APP_ID="$1"
+            APP_NAME="$2"
+            START_URL="$3"
+            OUT_FILE="$4"
+            BG_HEX="$5"
+            BG_RGB="$6"
+
+            echo "=== Building $OUT_FILE ($APP_ID) ==="
+            rm -rf mobile-app/android
+
+            python - <<PY
+          import json
           from pathlib import Path
+          cfg_path = Path("mobile-app/capacitor.config.json")
+          cfg = {
+              "appId": "${APP_ID}",
+              "appName": "${APP_NAME}",
+              "webDir": "../frontend/build",
+              "server": {
+                  "url": "${START_URL}",
+                  "cleartext": False,
+                  "allowNavigation": ["*.onrender.com", "*.vercel.app", "*.youtube.com", "wa.me"],
+              },
+              "android": {"allowMixedContent": False, "backgroundColor": "${BG_HEX}"},
+              "plugins": {
+                  "SplashScreen": {
+                      "launchShowDuration": 1400,
+                      "backgroundColor": "${BG_HEX}",
+                      "androidScaleType": "CENTER_INSIDE",
+                      "showSpinner": True,
+                      "spinnerColor": "#d4af37",
+                  }
+              },
+          }
+          cfg_path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+          PY
+
+            (cd mobile-app && npx cap add android && npx cap sync android)
+
+            python - <<PY
+          from pathlib import Path
+          from PIL import Image
+
           manifest_path = Path("mobile-app/android/app/src/main/AndroidManifest.xml")
           txt = manifest_path.read_text(encoding="utf-8")
           perms = [
               '<uses-permission android:name="android.permission.CAMERA" />',
               '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '<uses-permission android:name="android.permission.USE_BIOMETRIC" />',
               '<uses-feature android:name="android.hardware.camera" android:required="false" />',
               '<uses-feature android:name="android.hardware.camera.front" android:required="false" />',
           ]
@@ -65,110 +111,83 @@ jobs:
           if inject and "</manifest>" in txt:
               txt = txt.replace("</manifest>", f"    {inject}\n</manifest>", 1)
               manifest_path.write_text(txt, encoding="utf-8")
-              print("Added CAMERA and POST_NOTIFICATIONS permissions to AndroidManifest.xml")
-          else:
-              print("Permissions already present in AndroidManifest.xml")
-          PY
 
-      - name: Apply Math Empire logo as Android app icon & splash
-        run: |
-          python -m pip install --quiet pillow
-          python - <<'PY'
-          from pathlib import Path
-          from PIL import Image
-
-          logo_path = Path("frontend/public/brand/logo.png")
+          logo = Image.open("frontend/public/brand/logo.png").convert("RGBA")
           res_dir = Path("mobile-app/android/app/src/main/res")
-          bg = (14, 36, 51, 255)  # #0e2433
-
-          logo = Image.open(logo_path).convert("RGBA")
+          bg = tuple(int(x) for x in "${BG_RGB}".split(",")) + (255,)
 
           def make_canvas(size, scale):
               canvas = Image.new("RGBA", (size, size), bg)
-              target = int(size * scale)
+              t = int(size * scale)
               icon = logo.copy()
-              icon.thumbnail((target, target), Image.Resampling.LANCZOS)
-              x = (size - icon.width) // 2
-              y = (size - icon.height) // 2
-              canvas.alpha_composite(icon, (x, y))
+              icon.thumbnail((t, t), Image.Resampling.LANCZOS)
+              canvas.alpha_composite(icon, ((size - icon.width) // 2, (size - icon.height) // 2))
               return canvas.convert("RGB")
 
-          legacy_sizes = {
-              "mipmap-mdpi": 48,
-              "mipmap-hdpi": 72,
-              "mipmap-xhdpi": 96,
-              "mipmap-xxhdpi": 144,
-              "mipmap-xxxhdpi": 192,
-          }
-          fg_sizes = {
-              "mipmap-mdpi": 108,
-              "mipmap-hdpi": 162,
-              "mipmap-xhdpi": 216,
-              "mipmap-xxhdpi": 324,
-              "mipmap-xxxhdpi": 432,
-          }
-
-          for folder, sz in legacy_sizes.items():
+          for folder, sz in {"mipmap-mdpi":48,"mipmap-hdpi":72,"mipmap-xhdpi":96,"mipmap-xxhdpi":144,"mipmap-xxxhdpi":192}.items():
               out = res_dir / folder
               out.mkdir(parents=True, exist_ok=True)
               img = make_canvas(sz, 0.84)
               img.save(out / "ic_launcher.png", "PNG")
               img.save(out / "ic_launcher_round.png", "PNG")
 
-          for folder, sz in fg_sizes.items():
+          for folder, sz in {"mipmap-mdpi":108,"mipmap-hdpi":162,"mipmap-xhdpi":216,"mipmap-xxhdpi":324,"mipmap-xxxhdpi":432}.items():
               out = res_dir / folder
               out.mkdir(parents=True, exist_ok=True)
               fg = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
-              target = int(sz * 0.62)
+              t = int(sz * 0.62)
               icon = logo.copy()
-              icon.thumbnail((target, target), Image.Resampling.LANCZOS)
+              icon.thumbnail((t, t), Image.Resampling.LANCZOS)
               fg.alpha_composite(icon, ((sz - icon.width) // 2, (sz - icon.height) // 2))
               fg.save(out / "ic_launcher_foreground.png", "PNG")
 
           bg_xml = res_dir / "values" / "ic_launcher_background.xml"
           bg_xml.parent.mkdir(parents=True, exist_ok=True)
           bg_xml.write_text(
-              '<?xml version="1.0" encoding="utf-8"?>\n'
-              '<resources>\n'
-              '    <color name="ic_launcher_background">#0e2433</color>\n'
-              '</resources>\n',
+              '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${BG_HEX}</color>\n</resources>\n',
               encoding="utf-8",
           )
 
-          # Replace splash screens with Math Empire logo on dark navy
           for p in res_dir.rglob("splash.png"):
               with Image.open(p) as existing:
                   w, h = existing.size
-              splash = Image.new("RGBA", (w, h), (9, 17, 30, 255))
-              target = int(min(w, h) * 0.42)
+              splash = Image.new("RGBA", (w, h), bg)
+              t = int(min(w, h) * 0.42)
               icon = logo.copy()
-              icon.thumbnail((target, target), Image.Resampling.LANCZOS)
+              icon.thumbnail((t, t), Image.Resampling.LANCZOS)
               splash.alpha_composite(icon, ((w - icon.width) // 2, (h - icon.height) // 2))
               splash.convert("RGB").save(p, "PNG")
-
-          print("Applied Math Empire logo to Android launcher icons and splash screens.")
           PY
 
-      - name: Build Android Debug APK
-        working-directory: mobile-app/android
-        run: |
-          ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../../MathEmpire-Student.apk
+            (cd mobile-app/android && ./gradlew assembleDebug)
+            cp mobile-app/android/app/build/outputs/apk/debug/app-debug.apk "out-apks/${OUT_FILE}"
+          }
 
-      - name: Upload APK artifact
+          build_variant "com.mathempire.student" "Math Empire" "https://math-empire-2026-4.onrender.com/#/student" "MathEmpire-Student.apk" "#0e2433" "14,36,51"
+          build_variant "com.mathempire.adminscanner" "ME Admin Scanner" "https://math-empire-2026-4.onrender.com/#/dashboard/admin-hub" "MathEmpire-Admin-Scanner.apk" "#1e3a8a" "30,58,138"
+          build_variant "com.mathempire.paperscanner" "ME Paper Scanner" "https://math-empire-2026-4.onrender.com/#/dashboard/paper-scanner" "MathEmpire-Paper-Scanner.apk" "#0f766e" "15,118,110"
+
+          # Restore default Student capacitor.config.json
+          git checkout -- mobile-app/capacitor.config.json || true
+
+      - name: Upload all 3 APKs as artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MathEmpire-Student-APK
-          path: MathEmpire-Student.apk
+          name: MathEmpire-All-APKs
+          path: out-apks/*.apk
 
-      - name: Publish permanent GitHub Release download
+      - name: Publish permanent GitHub Release downloads
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Math Empire Student App (Latest APK)
+          name: Math Empire Apps (Student, Admin Scanner & Paper Scanner APKs)
           body: |
-            Direct Android APK download for the Math Empire Student Portal app.
-            Use this link in Admin Dashboard -> App & APK Control -> APK Download URL:
-            https://github.com/${{ github.repository }}/releases/latest/download/MathEmpire-Student.apk
-          files: MathEmpire-Student.apk
+            Direct Android APK downloads for Math Empire:
+            - Student App: https://github.com/${{ github.repository }}/releases/latest/download/MathEmpire-Student.apk
+            - Advanced Admin QR & Fingerprint Scanner App: https://github.com/${{ github.repository }}/releases/latest/download/MathEmpire-Admin-Scanner.apk
+            - Teacher Question Paper & Notes Scanner App: https://github.com/${{ github.repository }}/releases/latest/download/MathEmpire-Paper-Scanner.apk
+          files: |
+            out-apks/MathEmpire-Student.apk
+            out-apks/MathEmpire-Admin-Scanner.apk
+            out-apks/MathEmpire-Paper-Scanner.apk
           make_latest: "true"
