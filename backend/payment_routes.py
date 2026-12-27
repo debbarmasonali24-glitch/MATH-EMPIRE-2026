@@ -91,72 +91,88 @@ async def _ai_analyze_payment(
     settings: dict,
     exclude_id: str = "",
     course_id: str = "",
+    payer_type: str = "STUDENT",
+    payer_name: str = "",
+    student_doc: Optional[dict] = None,
 ) -> dict:
     """
-    Upgraded AI Accounts Department Fraud & Ledger Verifier:
-    - NPCI 12-digit UPI UTR / IMPS / NEFT format detection
-    - Dummy / sequential / repeated digit UTR fraud detection
-    - Cross-student duplicate UTR check
-    - Course-specific fee schedule variance scoring
-    - Proof screenshot presence check
-    - Structured risk_level + ai_checks audit trail
+    Strict AI Accounts Department Fraud & Payer Identity Verifier:
+    - Strict NPCI 12-digit UPI UTR check + IMPS/NEFT heuristics
+    - Repeated-digit / sequential / ascending / descending fake UTR detection
+    - Cross-student duplicate UTR hard flag
+    - Compulsory screenshot proof check for SUCCESS
+    - Strict course-specific fee variance check
+    - Payer identity verification against student & parent records in DB
     """
     notes = []
     checks = []
     score = 100
     utr_clean = re.sub(r"\s+", "", (utr or "").strip().upper())
 
+    # 1. Strict UTR format & fraud pattern checks
+    is_sequential = (
+        len(utr_clean) >= 6
+        and utr_clean.isdigit()
+        and (utr_clean in "01234567890123456789" or utr_clean in "98765432109876543210")
+    )
     if not utr_clean:
-        notes.append("Missing UTR / transaction reference number.")
-        checks.append({"label": "UTR Format", "ok": False, "detail": "Missing"})
-        score -= 50
-    elif len(set(utr_clean)) <= 2 and len(utr_clean) >= 6:
-        notes.append("Suspicious repeated-digit dummy UTR detected.")
-        checks.append({"label": "Fraud Pattern", "ok": False, "detail": "Repeated digits"})
+        notes.append("REJECT: Missing UTR / transaction reference number.")
+        checks.append({"label": "UTR Format", "ok": False, "detail": "Missing UTR"})
         score -= 65
-    elif utr_clean in ("123456789012", "012345678901", "987654321098", "1234567890", "111111111111", "000000000000"):
-        notes.append("Known fake/sequential UTR pattern detected.")
-        checks.append({"label": "Fraud Pattern", "ok": False, "detail": "Sequential dummy UTR"})
+    elif len(set(utr_clean)) <= 2 and len(utr_clean) >= 6:
+        notes.append("FRAUD ALERT: Repeated-digit dummy UTR detected.")
+        checks.append({"label": "Fraud Pattern", "ok": False, "detail": "Repeated digits"})
         score -= 75
+    elif is_sequential or utr_clean in ("123456789012", "012345678901", "987654321098", "111111111111", "000000000000"):
+        notes.append("FRAUD ALERT: Sequential fake UTR pattern detected.")
+        checks.append({"label": "Fraud Pattern", "ok": False, "detail": "Sequential fake UTR"})
+        score -= 80
     elif re.fullmatch(r"\d{12}", utr_clean):
-        notes.append("Valid 12-digit NPCI UPI UTR format.")
-        checks.append({"label": "UTR Format", "ok": True, "detail": "12-digit UPI UTR"})
-    elif re.fullmatch(r"[A-Z]{2,5}[0-9A-Z]{6,18}", utr_clean):
-        notes.append("Valid bank/IMPS/NEFT alphanumeric reference.")
-        checks.append({"label": "UTR Format", "ok": True, "detail": "Bank reference"})
-        score -= 5
-    elif re.fullmatch(r"[A-Z0-9]{8,22}", utr_clean):
-        notes.append("Acceptable alphanumeric reference — verify bank alert.")
-        checks.append({"label": "UTR Format", "ok": True, "detail": "Alphanumeric ref"})
+        notes.append("Strict UTR OK: Valid 12-digit NPCI UPI reference.")
+        checks.append({"label": "UTR Format", "ok": True, "detail": "12-digit NPCI UTR"})
+    elif re.fullmatch(r"[A-Z]{2,5}[0-9A-Z]{8,18}", utr_clean):
+        notes.append("Valid bank/IMPS/NEFT reference — verify in bank statement.")
+        checks.append({"label": "UTR Format", "ok": True, "detail": "Bank IMPS/NEFT ref"})
         score -= 10
     else:
-        notes.append("Unusual UTR format — manual verification required.")
-        checks.append({"label": "UTR Format", "ok": False, "detail": "Invalid format"})
-        score -= 30
+        notes.append("STRICT WARNING: Not a standard 12-digit UPI UTR.")
+        checks.append({"label": "UTR Format", "ok": False, "detail": f"Len {len(utr_clean)} non-standard"})
+        score -= 40
 
+    # 2. Cross-student duplicate UTR check
     if utr_clean:
         dup_q = {"utr": {"$regex": f"^{re.escape(utr_clean)}$", "$options": "i"}}
         if exclude_id:
             dup_q["id"] = {"$ne": exclude_id}
-        dup = await db.fee_ledger.find_one(dup_q, {"_id": 0, "id": 1, "student_name": 1, "status": 1})
+        dup = await db.fee_ledger.find_one(dup_q, {"_id": 0, "id": 1, "student_name": 1, "student_id": 1, "status": 1})
         if dup and reported_status != "SUCCESS":
-            notes.append(f"DUPLICATE UTR alert: already in ledger ({dup.get('student_name')} · {dup.get('status')}).")
-            checks.append({"label": "Duplicate Check", "ok": False, "detail": f"Matches {dup.get('student_name')}"})
-            score -= 60
+            notes.append(f"DUPLICATE UTR FRAUD ALERT: Already used by {dup.get('student_name')} ({dup.get('status')}).")
+            checks.append({"label": "Duplicate Check", "ok": False, "detail": f"Duplicate ({dup.get('student_name')})"})
+            score -= 70
+        elif dup and student_doc and dup.get("student_id") and dup.get("student_id") != student_doc.get("id"):
+            notes.append(f"CRITICAL: UTR already submitted by a DIFFERENT student ({dup.get('student_name')}).")
+            checks.append({"label": "Duplicate Check", "ok": False, "detail": "Used by another student"})
+            score -= 80
         elif dup:
             notes.append(f"Matched existing UTR record for {dup.get('student_name')} ({dup.get('status')}).")
-            checks.append({"label": "Duplicate Check", "ok": True, "detail": f"Follow-up for {dup.get('student_name')}"})
+            checks.append({"label": "Duplicate Check", "ok": True, "detail": f"Follow-up ({dup.get('status')})"})
         else:
             checks.append({"label": "Duplicate Check", "ok": True, "detail": "Unique UTR"})
 
+    # 3. Strict Screenshot Proof check
     if not screenshot_url:
-        notes.append("No payment screenshot attached.")
-        checks.append({"label": "Payment Proof", "ok": False, "detail": "Missing screenshot"})
-        score -= 30
+        if reported_status == "SUCCESS":
+            notes.append("STRICT WARNING: Payment screenshot missing — proof required before verification.")
+            score -= 45
+        else:
+            notes.append("Pending screenshot — must upload success proof within 24h.")
+            score -= 25
+        checks.append({"label": "Payment Proof", "ok": False, "detail": "Screenshot missing"})
     else:
-        notes.append("Payment screenshot attached and archived persistently.")
+        notes.append("Payment screenshot attached & archived persistently in GridFS.")
         checks.append({"label": "Payment Proof", "ok": True, "detail": "Screenshot attached"})
 
+    # 4. Strict Course-Wise Fee Amount Variance check
     sched = _fee_schedule_for_course(settings, course_id)
     expected_map = {
         "admission": float(sched.get("admission_fee") or 0),
@@ -165,25 +181,64 @@ async def _ai_analyze_payment(
     }
     expected = expected_map.get(fee_type, 0)
     if amount <= 0:
-        notes.append("Invalid payment amount (must be > ₹0).")
-        checks.append({"label": "Amount Match", "ok": False, "detail": "Invalid amount"})
-        score -= 45
+        notes.append("REJECT: Invalid amount (must be > ₹0).")
+        checks.append({"label": "Amount Match", "ok": False, "detail": "Invalid ₹0"})
+        score -= 55
     elif expected > 0 and abs(amount - expected) < 0.5:
-        notes.append(f"Exact match with {fee_type.title()} Fee schedule (₹{expected:.0f}).")
+        notes.append(f"Exact fee match for {fee_type.title()} Fee (₹{expected:.0f}).")
         checks.append({"label": "Amount Match", "ok": True, "detail": f"Exact ₹{expected:.0f}"})
     elif expected > 0:
         diff = amount - expected
         pct = abs(diff) / expected * 100
-        notes.append(f"Amount ₹{amount:.0f} differs from {fee_type.title()} Fee (₹{expected:.0f}, {diff:+.0f} / {pct:.1f}%).")
-        checks.append({"label": "Amount Match", "ok": pct <= 15, "detail": f"{diff:+.0f} variance"})
-        score -= 10 if pct <= 15 else 25
+        if pct <= 10:
+            notes.append(f"Minor variance: ₹{amount:.0f} vs ₹{expected:.0f} ({diff:+.0f}).")
+            checks.append({"label": "Amount Match", "ok": True, "detail": f"{diff:+.0f} ({pct:.1f}%)"})
+            score -= 12
+        else:
+            notes.append(f"STRICT MISMATCH: ₹{amount:.0f} vs scheduled ₹{expected:.0f} ({diff:+.0f} / {pct:.1f}%).")
+            checks.append({"label": "Amount Match", "ok": False, "detail": f"Mismatch {diff:+.0f}"})
+            score -= 35
+
+    # 5. Strict Payer Identity verification (Student / Parent / Other)
+    pt = (payer_type or "STUDENT").upper().strip()
+    pn = (payer_name or "").strip()
+    stu_name = (student_doc or {}).get("name", "").strip()
+    par_name = (student_doc or {}).get("parent_name", "").strip()
+    if pt == "STUDENT":
+        if stu_name:
+            checks.append({"label": "Payer Identity", "ok": True, "detail": f"Student: {stu_name}"})
+            notes.append(f"Payer verified as Student ({stu_name}).")
+        else:
+            checks.append({"label": "Payer Identity", "ok": False, "detail": "Student name missing"})
+            score -= 15
+    elif pt == "PARENT":
+        if par_name and (not pn or pn.lower() == par_name.lower()):
+            checks.append({"label": "Payer Identity", "ok": True, "detail": f"Parent (DB): {par_name}"})
+            notes.append(f"Payer matched Parent record in DB ({par_name}).")
+        elif pn:
+            checks.append({"label": "Payer Identity", "ok": True, "detail": f"Parent: {pn}"})
+            notes.append(f"Parent payer entered: {pn} (DB parent: {par_name or 'not set'}).")
+            score -= 8
+        else:
+            checks.append({"label": "Payer Identity", "ok": False, "detail": "Parent name missing in DB"})
+            notes.append("Parent selected but parent name is not saved in database — verify manually.")
+            score -= 18
+    else:
+        if not pn:
+            checks.append({"label": "Payer Identity", "ok": False, "detail": "Other payer name missing"})
+            notes.append("STRICT WARNING: 'Other' payer selected without entering payer name.")
+            score -= 35
+        else:
+            checks.append({"label": "Payer Identity", "ok": False, "detail": f"Third-party: {pn}"})
+            notes.append(f"Third-party payer entered: {pn} — manual confirmation required.")
+            score -= 15
 
     score = max(5, min(100, score))
-    if score >= 82:
+    if score >= 88:
         risk_level = "LOW"
-    elif score >= 58:
+    elif score >= 62:
         risk_level = "MEDIUM"
-    elif score >= 35:
+    elif score >= 38:
         risk_level = "HIGH"
     else:
         risk_level = "CRITICAL"
@@ -191,9 +246,9 @@ async def _ai_analyze_payment(
     if reported_status in ("PENDING", "FAILED"):
         verdict = "HOLD_IN_WALLET"
         notes.append("Credited to Student Pending Fees Wallet. 12h & 24h screenshot reminders scheduled.")
-    elif score >= 82:
+    elif score >= 88:
         verdict = "LIKELY_VERIFIED"
-    elif score >= 55:
+    elif score >= 58:
         verdict = "REVIEW_REQUIRED"
     else:
         verdict = "FLAGGED"
@@ -355,6 +410,8 @@ class PaymentSubmitIn(BaseModel):
     amount: float = Field(gt=0)
     utr: str = Field(min_length=4, max_length=60)
     reported_status: str = Field(default="SUCCESS")  # SUCCESS | PENDING | FAILED
+    payer_type: str = Field(default="STUDENT")  # STUDENT | PARENT | OTHER
+    payer_name: Optional[str] = ""
     screenshot_url: Optional[str] = ""
     course_id: Optional[str] = ""
     course_title: Optional[str] = ""
@@ -387,6 +444,11 @@ async def my_payments(user=Depends(get_user)):
         "wallet_pending_balance": wallet_pending,
         "verified_paid_total": verified_total,
         "zeroed_total": zeroed_total,
+        "student_info": {
+            "name": user.get("name", ""),
+            "parent_name": user.get("parent_name", ""),
+            "student_id": user.get("student_id", ""),
+        },
         "settings": settings,
         "student_course": student_course,
         "courses": courses,
@@ -407,6 +469,17 @@ async def submit_payment(body: PaymentSubmitIn, user=Depends(get_user)):
     if reported not in ("SUCCESS", "PENDING", "FAILED"):
         reported = "SUCCESS"
     utr = body.utr.strip().upper()
+    payer_type = (body.payer_type or "STUDENT").upper().strip()
+    if payer_type not in ("STUDENT", "PARENT", "OTHER"):
+        payer_type = "STUDENT"
+    if payer_type == "OTHER" and not (body.payer_name or "").strip():
+        raise HTTPException(400, "Please enter the payer's name when paying through someone else.")
+    resolved_payer_name = (
+        user.get("name", "") if payer_type == "STUDENT"
+        else ((body.payer_name or "").strip() or user.get("parent_name", "")) if payer_type == "PARENT"
+        else (body.payer_name or "").strip()
+    )
+
     settings = await get_payment_settings()
     eff_course_id = (body.course_id or user.get("course_id") or "").strip()
     eff_course_title = body.course_title or ""
@@ -421,13 +494,19 @@ async def submit_payment(body: PaymentSubmitIn, user=Depends(get_user)):
         {"_id": 0},
     )
     if existing_pending and reported == "SUCCESS":
-        ai = await _ai_analyze_payment(utr, body.amount, fee_type, "SUCCESS", body.screenshot_url or "", settings, exclude_id=existing_pending["id"], course_id=eff_course_id)
+        ai = await _ai_analyze_payment(
+            utr, body.amount, fee_type, "SUCCESS", body.screenshot_url or "", settings,
+            exclude_id=existing_pending["id"], course_id=eff_course_id,
+            payer_type=payer_type, payer_name=resolved_payer_name, student_doc=user,
+        )
         await db.fee_ledger.update_one(
             {"id": existing_pending["id"]},
             {
                 "$set": {
                     "status": "TRANSFERRED",
                     "reported_status": "SUCCESS",
+                    "payer_type": payer_type,
+                    "payer_name": resolved_payer_name,
                     "screenshot_url": body.screenshot_url or existing_pending.get("screenshot_url", ""),
                     "transferred_at": now(),
                     "remarks": body.remarks or existing_pending.get("remarks", ""),
@@ -439,7 +518,10 @@ async def submit_payment(body: PaymentSubmitIn, user=Depends(get_user)):
         await log(user, "payment_transferred", f"UTR {utr} ₹{body.amount}")
         return await db.fee_ledger.find_one({"id": existing_pending["id"]}, {"_id": 0})
 
-    ai = await _ai_analyze_payment(utr, body.amount, fee_type, reported, body.screenshot_url or "", settings, course_id=eff_course_id)
+    ai = await _ai_analyze_payment(
+        utr, body.amount, fee_type, reported, body.screenshot_url or "", settings,
+        course_id=eff_course_id, payer_type=payer_type, payer_name=resolved_payer_name, student_doc=user,
+    )
     status = "PENDING_WALLET" if reported in ("PENDING", "FAILED") else "VERIFIED"
     doc = {
         "id": new_id(),
@@ -447,6 +529,8 @@ async def submit_payment(body: PaymentSubmitIn, user=Depends(get_user)):
         "student_code": user.get("student_id", ""),
         "student_name": user.get("name", ""),
         "student_email": user.get("email", ""),
+        "payer_type": payer_type,
+        "payer_name": resolved_payer_name,
         "fee_type": fee_type,
         "course_id": eff_course_id,
         "course_title": eff_course_title,

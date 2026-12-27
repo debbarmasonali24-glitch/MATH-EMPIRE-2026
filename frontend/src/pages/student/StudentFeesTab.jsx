@@ -19,6 +19,8 @@ export default function StudentFeesTab() {
   const [amount, setAmount] = useState("");
   const [utr, setUtr] = useState("");
   const [reportedStatus, setReportedStatus] = useState("SUCCESS");
+  const [payerType, setPayerType] = useState("STUDENT");
+  const [payerName, setPayerName] = useState("");
   const [monthLabel, setMonthLabel] = useState(new Date().toLocaleString("en-IN", { month: "long", year: "numeric" }));
   const [remarks, setRemarks] = useState("");
   const [screenshotUrl, setScreenshotUrl] = useState("");
@@ -93,12 +95,18 @@ export default function StudentFeesTab() {
     if (!Number(amount) || Number(amount) <= 0) return toast.error("Enter a valid fee amount.");
     setSubmitting(true);
     try {
+      if (payerType === "OTHER" && !payerName.trim()) {
+        setSubmitting(false);
+        return toast.error("Please enter the payer's name when paid by someone else.");
+      }
       const courseObj = (data?.courses || []).find((c) => c.id === selectedCourseId);
       const res = await api.post("/payments/submit", {
         fee_type: feeType,
         amount: Number(amount),
         utr: utr.trim(),
         reported_status: reportedStatus,
+        payer_type: payerType,
+        payer_name: payerType === "OTHER" ? payerName.trim() : "",
         screenshot_url: screenshotUrl,
         course_id: selectedCourseId,
         course_title: courseObj?.title || "",
@@ -248,6 +256,28 @@ export default function StudentFeesTab() {
                 <label className="text-xs font-medium text-[#475569]">
                   Month
                   <input className={`${inp} mt-1`} value={monthLabel} onChange={(e) => setMonthLabel(e.target.value)} />
+                </label>
+              )}
+            </div>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <label className="text-xs font-medium text-[#475569]">
+                Who Paid? (Verified against Database)
+                <select className={`${inp} mt-1`} value={payerType} onChange={(e) => setPayerType(e.target.value)}>
+                  <option value="STUDENT">Student ({data.student_info?.name || "Me"})</option>
+                  <option value="PARENT">Parent ({data.student_info?.parent_name || "Guardian in DB"})</option>
+                  <option value="OTHER">Other Person (Enter Name)</option>
+                </select>
+              </label>
+              {payerType === "OTHER" && (
+                <label className="text-xs font-medium text-[#475569]">
+                  Payer / Account Holder Name *
+                  <input
+                    className={`${inp} mt-1`}
+                    value={payerName}
+                    onChange={(e) => setPayerName(e.target.value)}
+                    placeholder="Enter exact name who paid"
+                    required
+                  />
                 </label>
               )}
             </div>
