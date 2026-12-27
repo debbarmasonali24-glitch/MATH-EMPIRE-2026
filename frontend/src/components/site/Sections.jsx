@@ -379,15 +379,15 @@ function CourseCover({ it }) {
         {/* Course Label */}
         <div className="min-w-0 flex-1 space-y-1.5">
           <span
-            className="me-keep-color inline-block text-[9px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full border border-[#e6c65a]/70"
+            className="me-keep-color me-keep-color-gold inline-block text-[9px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full border border-[#e6c65a]/70"
             style={{ background: "rgba(212,175,55,0.22)", color: "#fde68a" }}
           >
             {it.category || "Course"}
           </span>
-          <p className="me-keep-color font-display text-lg font-bold leading-tight line-clamp-2 drop-shadow" style={{ color: "#ffffff" }}>
+          <p className="me-keep-color me-keep-color-white font-display text-lg font-bold leading-tight line-clamp-2 drop-shadow" style={{ color: "#ffffff" }}>
             {it.title}
           </p>
-          <p className="me-keep-color text-[10px] font-medium" style={{ color: "#d1fae5" }}>
+          <p className="me-keep-color me-keep-color-mint text-[10px] font-medium" style={{ color: "#d1fae5" }}>
             With Dr. Subrata Saha
           </p>
         </div>
@@ -464,14 +464,14 @@ function ItemCard({ source, it, st, onPlay, onImg }) {
               <div className="flex flex-col justify-between h-full min-w-0 z-10 max-w-[65%]">
                 <div className="flex items-center gap-2">
                   <img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-8 h-8 rounded-full bg-white p-0.5 object-contain shadow" />
-                  <span className="me-keep-color text-[10px] font-bold uppercase tracking-widest" style={{ color: "#fde68a" }}>
+                  <span className="me-keep-color me-keep-color-gold text-[10px] font-bold uppercase tracking-widest" style={{ color: "#fde68a" }}>
                     {it.category || "Math Empire"}
                   </span>
                 </div>
-                <p className="me-keep-color font-display text-base sm:text-lg font-bold leading-snug line-clamp-2 drop-shadow" style={{ color: "#ffffff" }}>
+                <p className="me-keep-color me-keep-color-white font-display text-base sm:text-lg font-bold leading-snug line-clamp-2 drop-shadow" style={{ color: "#ffffff" }}>
                   {it.title}
                 </p>
-                <span className="me-keep-color text-[10px] font-medium" style={{ color: "#d1fae5" }}>
+                <span className="me-keep-color me-keep-color-mint text-[10px] font-medium" style={{ color: "#d1fae5" }}>
                   Dr. Subrata Saha
                 </span>
               </div>

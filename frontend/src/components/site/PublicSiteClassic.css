@@ -58,10 +58,19 @@
 .me-public-site section div {
   color: #1e293b;
 }
-/* Override washed-out dark-mode text colors inside sections */
-.me-public-site section p[style],
+/* Override washed-out dark-mode text colors inside sections (except explicit dark-card overlays) */
+.me-public-site section p[style]:not(.me-keep-color),
 .me-public-site section span[style]:not(.me-keep-color) {
   color: #2c3e35 !important;
+}
+.me-public-site section .me-keep-color-white {
+  color: #ffffff !important;
+}
+.me-public-site section .me-keep-color-gold {
+  color: #fde68a !important;
+}
+.me-public-site section .me-keep-color-mint {
+  color: #d1fae5 !important;
 }
 .me-public-site .text-\[color\:var\(--me-muted\)\],
 .me-public-site .text-\[\#9AA3B8\],
