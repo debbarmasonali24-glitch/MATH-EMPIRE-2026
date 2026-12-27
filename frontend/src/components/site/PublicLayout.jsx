@@ -43,8 +43,8 @@ export function Logo({ settings, small }) {
         className={small ? "h-8" : "h-10"}
       />
       <span className="leading-none whitespace-nowrap">
-        <span className={`block font-display ${small ? "text-lg" : "text-[17px] xl:text-[18px]"} tracking-[0.14em] text-[color:var(--me-ivory)]`}>{settings.site_name}</span>
-        <span className="block text-[9px] uppercase tracking-[0.22em] mt-1" style={{ color: "var(--me-gold)" }}>{settings.tagline}</span>
+        <span className={`block font-display font-bold ${small ? "text-lg" : "text-[17px] xl:text-[18px]"} tracking-[0.14em]`} style={{ color: "#0f291e" }}>{settings.site_name}</span>
+        <span className="block text-[9px] uppercase font-semibold tracking-[0.22em] mt-1" style={{ color: "#9a6e10" }}>{settings.tagline}</span>
       </span>
     </Link>
   );

@@ -2,18 +2,18 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 
 export const FESTIVAL_EVENTS = {
-  1: { name: "New Year & Republic Day", wish: "Happy New Year & Republic Day!", badge: "🇮🇳", color: "#ff9933", glow: "rgba(255,153,51,0.45)", type: "tricolor" },
-  2: { name: "Saraswati Puja", wish: "Happy Saraswati Puja!", badge: "🌼", color: "#eab308", glow: "rgba(234,179,8,0.45)", type: "lotus" },
-  3: { name: "Holi", wish: "Happy Holi — Festival of Colors!", badge: "🎨", color: "#ec4899", glow: "rgba(236,72,153,0.45)", type: "holi" },
-  4: { name: "Poila Baisakh & Baisakhi", wish: "Shubho Noboborsho & Baisakhi!", badge: "🪔", color: "#ef4444", glow: "rgba(239,68,68,0.45)", type: "diya" },
-  5: { name: "Buddha Purnima & Rabindra Jayanti", wish: "Warm Festive Wishes!", badge: "☀️", color: "#f59e0b", glow: "rgba(245,158,11,0.45)", type: "sun" },
-  6: { name: "Rath Yatra & Monsoon", wish: "Happy Rath Yatra!", badge: "🌿", color: "#16a34a", glow: "rgba(22,163,74,0.45)", type: "leaf" },
-  7: { name: "Guru Purnima", wish: "Happy Guru Purnima!", badge: "🙏", color: "#d4af37", glow: "rgba(212,175,55,0.5)", type: "crown" },
-  8: { name: "Independence Day & Rakhi", wish: "Happy Independence Day!", badge: "🇮🇳", color: "#15803d", glow: "rgba(22,163,74,0.45)", type: "tricolor" },
-  9: { name: "Teachers' Day & Ganesh Chaturthi", wish: "Happy Teachers' Day!", badge: "🎓", color: "#1d4ed8", glow: "rgba(29,78,216,0.45)", type: "gradcap" },
-  10: { name: "Durga Puja, Navratri & Diwali", wish: "Shubho Sharodiya & Happy Diwali!", badge: "🪔", color: "#d97706", glow: "rgba(217,119,6,0.55)", type: "diya" },
-  11: { name: "Children's Day & Guru Nanak Jayanti", wish: "Happy Children's Day!", badge: "⭐", color: "#7c3aed", glow: "rgba(124,58,237,0.45)", type: "star" },
-  12: { name: "Christmas & Winter Fest", wish: "Merry Christmas!", badge: "🎄", color: "#dc2626", glow: "rgba(220,38,38,0.5)", type: "santacap" },
+  1: { name: "New Year & Republic Day", wish: "Happy New Year & Republic Day!", badge: "🇮🇳", color: "#ea580c", glow: "rgba(255,153,51,0.55)", type: "tricolor" },
+  2: { name: "Saraswati Puja", wish: "Happy Saraswati Puja!", badge: "🌼", color: "#ca8a04", glow: "rgba(234,179,8,0.55)", type: "lotus" },
+  3: { name: "Holi", wish: "Happy Holi — Festival of Colors!", badge: "🎨", color: "#db2777", glow: "rgba(236,72,153,0.55)", type: "holi" },
+  4: { name: "Poila Baisakh & Baisakhi", wish: "Shubho Noboborsho & Baisakhi!", badge: "🪔", color: "#dc2626", glow: "rgba(239,68,68,0.55)", type: "diya" },
+  5: { name: "Buddha Purnima & Rabindra Jayanti", wish: "Warm Festive Wishes!", badge: "☀️", color: "#d97706", glow: "rgba(245,158,11,0.55)", type: "sun" },
+  6: { name: "Rath Yatra & Monsoon", wish: "Happy Rath Yatra!", badge: "🌿", color: "#15803d", glow: "rgba(22,163,74,0.55)", type: "leaf" },
+  7: { name: "Guru Purnima", wish: "Happy Guru Purnima!", badge: "🙏", color: "#b45309", glow: "rgba(212,175,55,0.65)", type: "crown" },
+  8: { name: "Independence Day & Rakhi", wish: "Happy Independence Day!", badge: "🇮🇳", color: "#15803d", glow: "rgba(22,163,74,0.55)", type: "tricolor" },
+  9: { name: "Teachers' Day & Ganesh Chaturthi", wish: "Happy Teachers' Day!", badge: "🎓", color: "#1d4ed8", glow: "rgba(29,78,216,0.55)", type: "gradcap" },
+  10: { name: "Durga Puja, Navratri & Diwali", wish: "Shubho Sharodiya & Happy Diwali!", badge: "🪔", color: "#b45309", glow: "rgba(245,158,11,0.65)", type: "diya" },
+  11: { name: "Children's Day & Guru Nanak Jayanti", wish: "Happy Children's Day!", badge: "⭐", color: "#6d28d9", glow: "rgba(124,58,237,0.55)", type: "star" },
+  12: { name: "Christmas & Winter Fest", wish: "Merry Christmas!", badge: "🎄", color: "#b91c1c", glow: "rgba(220,38,38,0.6)", type: "santacap" },
 };
 
 let cachedCfg = null;
@@ -52,44 +52,63 @@ export function useFestivalEvent() {
 function SantaCap3D() {
   return (
     <svg
-      viewBox="0 0 64 42"
-      className="absolute -top-3.5 -left-2 w-8 h-6 pointer-events-none -rotate-12"
-      style={{ filter: "drop-shadow(0 3px 5px rgba(0,0,0,0.35))" }}
+      viewBox="0 0 72 48"
+      className="absolute -top-4 -left-2.5 w-9 h-7 pointer-events-none -rotate-12"
+      style={{ filter: "drop-shadow(0 5px 6px rgba(153,27,27,0.45))" }}
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="meSantaRed" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#ef4444" />
-          <stop offset="60%" stopColor="#dc2626" />
-          <stop offset="100%" stopColor="#991b1b" />
+        <linearGradient id="meSantaRed3d" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#ff6b6b" />
+          <stop offset="45%" stopColor="#dc2626" />
+          <stop offset="100%" stopColor="#7f1d1d" />
         </linearGradient>
-        <linearGradient id="meFur" x1="0" y1="0" x2="0" y2="1">
+        <radialGradient id="mePom3d" cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="100%" stopColor="#cbd5e1" />
+        </radialGradient>
+        <linearGradient id="meFur3d" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#ffffff" />
           <stop offset="100%" stopColor="#e2e8f0" />
         </linearGradient>
       </defs>
-      <path d="M8 31 C16 4, 43 3, 53 18 C50 21, 46 21, 44 19 C38 14, 24 16, 20 31 Z" fill="url(#meSantaRed)" />
-      <rect x="6" y="27" width="38" height="8" rx="4" fill="url(#meFur)" />
-      <circle cx="53" cy="20" r="5.5" fill="url(#meFur)" />
+      <path d="M9 35 C18 3, 47 2, 58 20 C55 24, 50 24, 47 21 C41 15, 27 17, 22 35 Z" fill="url(#meSantaRed3d)" />
+      <path d="M18 24 C22 12, 34 9, 44 13" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="2.5" strokeLinecap="round" />
+      <rect x="6" y="30" width="42" height="10" rx="5" fill="url(#meFur3d)" stroke="#e2e8f0" strokeWidth="0.6" />
+      <circle cx="59" cy="22" r="6.5" fill="url(#mePom3d)" />
     </svg>
   );
 }
 
 function GradCap3D() {
   return (
-    <svg viewBox="0 0 64 36" className="absolute -top-3 left-1/2 -translate-x-1/2 w-8 h-5 pointer-events-none" style={{ filter: "drop-shadow(0 3px 4px rgba(0,0,0,0.35))" }} aria-hidden="true">
-      <polygon points="32,2 60,14 32,26 4,14" fill="#0f172a" stroke="#eab308" strokeWidth="1.6" />
-      <line x1="52" y1="18" x2="52" y2="31" stroke="#eab308" strokeWidth="2.2" />
-      <circle cx="52" cy="31" r="2.8" fill="#facc15" />
+    <svg viewBox="0 0 68 38" className="absolute -top-3.5 left-1/2 -translate-x-1/2 w-9 h-6 pointer-events-none" style={{ filter: "drop-shadow(0 4px 5px rgba(15,23,42,0.4))" }} aria-hidden="true">
+      <defs>
+        <linearGradient id="meGradTop" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#334155" />
+          <stop offset="100%" stopColor="#0f172a" />
+        </linearGradient>
+      </defs>
+      <polygon points="34,2 64,15 34,28 4,15" fill="url(#meGradTop)" stroke="#facc15" strokeWidth="1.8" />
+      <line x1="55" y1="19" x2="55" y2="33" stroke="#eab308" strokeWidth="2.5" />
+      <circle cx="55" cy="33" r="3.2" fill="#fde047" />
     </svg>
   );
 }
 
 function Crown3D() {
   return (
-    <svg viewBox="0 0 64 34" className="absolute -top-3 left-1/2 -translate-x-1/2 w-7 h-4 pointer-events-none" style={{ filter: "drop-shadow(0 2px 4px rgba(217,119,6,0.55))" }} aria-hidden="true">
-      <path d="M6 28 L12 8 L24 18 L32 4 L40 18 L52 8 L58 28 Z" fill="#f59e0b" stroke="#fef3c7" strokeWidth="1.5" />
-      <rect x="6" y="26" width="52" height="5" rx="2" fill="#b45309" />
+    <svg viewBox="0 0 68 38" className="absolute -top-3.5 left-1/2 -translate-x-1/2 w-8 h-5 pointer-events-none" style={{ filter: "drop-shadow(0 4px 6px rgba(180,83,9,0.55))" }} aria-hidden="true">
+      <defs>
+        <linearGradient id="meCrown3d" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#fef08a" />
+          <stop offset="55%" stopColor="#f59e0b" />
+          <stop offset="100%" stopColor="#b45309" />
+        </linearGradient>
+      </defs>
+      <path d="M6 31 L12 8 L25 19 L34 3 L43 19 L56 8 L62 31 Z" fill="url(#meCrown3d)" stroke="#fffbeb" strokeWidth="1.5" />
+      <rect x="6" y="28" width="56" height="6" rx="3" fill="#92400e" />
+      <circle cx="34" cy="6" r="2.2" fill="#ffffff" />
     </svg>
   );
 }
@@ -99,26 +118,49 @@ export default function FestivalLogo({ src, alt = "Math Empire", className = "h-
 
   return (
     <span
-      className="relative inline-flex items-center shrink-0"
+      className="me-fest-wrap relative inline-flex items-center shrink-0"
       title={ev ? `${ev.name} — ${ev.wish}` : alt}
-      style={{ perspective: "400px" }}
+      style={{ perspective: "600px" }}
     >
+      <style>{`
+        @keyframes me3dFloat {
+          0%, 100% { transform: perspective(600px) rotateY(-5deg) rotateX(2deg) translateY(0); }
+          50% { transform: perspective(600px) rotateY(6deg) rotateX(-2deg) translateY(-2px); }
+        }
+        @keyframes meSparkle {
+          0%, 100% { opacity: 0.3; transform: scale(0.75); }
+          50% { opacity: 1; transform: scale(1.25); }
+        }
+      `}</style>
       <span
-        className="relative inline-flex items-center justify-center rounded-full transition-transform duration-500 hover:scale-105"
+        className="relative inline-flex items-center justify-center rounded-full"
         style={{
           transformStyle: "preserve-3d",
+          animation: ev ? "me3dFloat 4.5s ease-in-out infinite" : undefined,
           boxShadow: ev
-            ? `0 8px 20px -6px ${ev.glow}, inset 0 1px 0 rgba(255,255,255,0.6)`
-            : "0 6px 14px -6px rgba(15,23,42,0.35)",
+            ? `0 10px 22px -6px ${ev.glow}, 0 2px 6px rgba(15,23,42,0.2), inset 0 2px 3px rgba(255,255,255,0.85)`
+            : "0 6px 14px -6px rgba(15,23,42,0.3)",
           background: ev
-            ? `radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), rgba(248,250,252,0.95) 70%)`
+            ? "linear-gradient(145deg, #ffffff 0%, #f8fafc 60%, #e2e8f0 100%)"
             : "transparent",
-          padding: ev ? "2px" : "0",
-          border: ev ? `1.5px solid ${ev.color}66` : "none",
+          padding: ev ? "3px" : "0",
+          border: ev ? `2px solid ${ev.color}88` : "none",
         }}
       >
+        {ev && (
+          <>
+            <span
+              className="absolute -bottom-1 -left-1 w-2 h-2 rounded-full pointer-events-none"
+              style={{ background: "#fde047", boxShadow: "0 0 8px #facc15", animation: "meSparkle 2.4s ease-in-out infinite" }}
+            />
+            <span
+              className="absolute -bottom-0.5 -right-1 w-1.5 h-1.5 rounded-full pointer-events-none"
+              style={{ background: "#ffffff", boxShadow: `0 0 6px ${ev.color}`, animation: "meSparkle 2.8s 0.8s ease-in-out infinite" }}
+            />
+          </>
+        )}
         {ev?.type === "tricolor" && (
-          <span className="absolute -top-2 inset-x-1 h-1.5 rounded-full overflow-hidden flex pointer-events-none shadow-sm">
+          <span className="absolute -top-2.5 inset-x-0.5 h-2 rounded-full overflow-hidden flex pointer-events-none shadow-md border border-white">
             <span className="flex-1 bg-[#ff9933]" />
             <span className="flex-1 bg-white" />
             <span className="flex-1 bg-[#138808]" />
@@ -135,19 +177,22 @@ export default function FestivalLogo({ src, alt = "Math Empire", className = "h-
             style={{ width: "auto" }}
           />
         ) : (
-          <span className="w-9 h-9 rounded-full border border-[#b45309]/50 bg-[#fffbeb] flex items-center justify-center font-display text-xl font-bold text-[#b45309]">Σ</span>
+          <span className="w-9 h-9 rounded-full border-2 border-[#b45309]/50 bg-[#fffbeb] flex items-center justify-center font-display text-xl font-bold text-[#b45309]">Σ</span>
         )}
         {ev && !["santacap", "gradcap", "crown", "tricolor"].includes(ev.type) && (
-          <span className="absolute -top-2 -right-2 text-[12px] leading-none pointer-events-none drop-shadow-md">
+          <span
+            className="absolute -top-2.5 -right-2.5 text-[14px] leading-none pointer-events-none"
+            style={{ filter: `drop-shadow(0 3px 5px ${ev.glow})` }}
+          >
             {ev.badge}
           </span>
         )}
       </span>
       {showWish && ev && (
         <span
-          className="ml-2.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border whitespace-nowrap shadow-sm"
+          className="ml-3 text-[11px] font-bold px-3 py-1 rounded-full border whitespace-nowrap shadow-sm"
           style={{
-            background: `${ev.color}18`,
+            background: `${ev.color}14`,
             borderColor: `${ev.color}55`,
             color: ev.color,
           }}

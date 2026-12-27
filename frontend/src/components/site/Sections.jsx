@@ -340,6 +340,62 @@ function VideoModal({ url, onClose }) {
   );
 }
 
+function CourseCover({ it }) {
+  const [failed, setFailed] = useState(false);
+  const src = it.image || it.thumbnail;
+  if (src && !failed) {
+    return (
+      <div className="relative aspect-video overflow-hidden bg-[#eef3ef]">
+        <img
+          src={fileUrl(src)}
+          alt={it.title}
+          onError={() => setFailed(true)}
+          className="w-full h-full object-cover"
+          loading="lazy"
+        />
+        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 bg-white/95 rounded-full px-2 py-1 shadow-sm border border-[#d8d0bf]">
+          <img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-5 h-5 rounded-full object-contain" />
+          <span className="text-[9px] font-bold uppercase tracking-wider text-[#0f291e]">Math Empire</span>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="w-full aspect-video bg-gradient-to-br from-[#0f3d28] via-[#134e35] to-[#0a261a] flex items-center justify-center p-4 border-b border-[#d4af37]/40 relative overflow-hidden">
+      <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-[#d4af37]/15 blur-2xl pointer-events-none" />
+      <div className="relative flex items-center gap-4 w-full max-w-[310px]">
+        {/* Stylish 3D Phone Frame */}
+        <div
+          className="w-[92px] h-[142px] rounded-2xl bg-[#071a12] p-1.5 shrink-0 flex flex-col items-center justify-between border-2 border-[#e6c65a]/80"
+          style={{ transform: "perspective(500px) rotateY(10deg)", boxShadow: "0 16px 32px rgba(0,0,0,0.42)" }}
+        >
+          <div className="w-8 h-1 rounded-full bg-white/30 mt-0.5" />
+          <div className="w-full flex-1 mt-1 rounded-xl bg-white overflow-hidden flex flex-col items-center justify-between p-1.5 text-center">
+            <img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-7 h-7 rounded-full object-contain" />
+            <img src={fileUrl("/brand/founder.jpg")} alt="Dr. Subrata Saha" className="w-12 h-14 rounded-lg object-cover object-top border border-[#115e3b]/30 shadow-sm" />
+            <span className="text-[7px] font-bold uppercase tracking-wider text-[#115e3b] leading-tight line-clamp-1">{it.title}</span>
+          </div>
+        </div>
+        {/* Course Label */}
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <span
+            className="me-keep-color inline-block text-[9px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full border border-[#e6c65a]/70"
+            style={{ background: "rgba(212,175,55,0.22)", color: "#fde68a" }}
+          >
+            {it.category || "Course"}
+          </span>
+          <p className="me-keep-color font-display text-lg font-bold leading-tight line-clamp-2 drop-shadow" style={{ color: "#ffffff" }}>
+            {it.title}
+          </p>
+          <p className="me-keep-color text-[10px] font-medium" style={{ color: "#d1fae5" }}>
+            With Dr. Subrata Saha
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ItemCard({ source, it, st, onPlay, onImg }) {
   const cs = cardStyle(st);
   if (source === "toppers") return (
@@ -539,41 +595,9 @@ function ItemCard({ source, it, st, onPlay, onImg }) {
       </div>
     );
   }
-  const courseCover = it.image || it.thumbnail;
   return (
     <div className="me-card overflow-hidden flex flex-col h-full rounded-xl" style={cs} data-testid={`course-card-${it.id}`}>
-      {courseCover ? (
-        <div className="relative aspect-video overflow-hidden bg-[#eef3ef]">
-          <img src={fileUrl(courseCover)} alt={it.title} className="w-full h-full object-cover" loading="lazy" />
-          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 bg-white/95 rounded-full px-2 py-1 shadow-sm border border-[#d8d0bf]">
-            <img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-5 h-5 rounded-full object-contain" />
-            <span className="text-[9px] font-bold uppercase tracking-wider text-[#0f291e]">Math Empire</span>
-          </div>
-        </div>
-      ) : (
-        /* Branded Phone-Mockup Course Cover with Math Empire Logo & Sir's Photo */
-        <div className="w-full aspect-video bg-gradient-to-br from-[#eef4f0] via-[#f6f2e9] to-[#e6dfd0] flex items-center justify-center p-3 border-b border-[#d8d0bf] relative overflow-hidden">
-          <div className="flex items-center gap-3 w-full max-w-[300px]">
-            {/* Phone Frame */}
-            <div className="w-24 h-36 rounded-2xl bg-[#0f291e] p-1.5 shadow-xl border-2 border-[#c8a232]/70 shrink-0 flex flex-col items-center justify-between">
-              <div className="w-8 h-1 rounded-full bg-white/30 mt-0.5" />
-              <div className="w-full flex-1 mt-1 rounded-xl bg-white overflow-hidden flex flex-col items-center justify-between p-1.5 text-center">
-                <img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-7 h-7 rounded-full object-contain" />
-                <img src={fileUrl("/brand/founder.jpg")} alt="Dr. Subrata Saha" className="w-12 h-14 rounded-lg object-cover object-top border border-[#115e3b]/30 shadow-sm" />
-                <span className="text-[7px] font-bold uppercase tracking-wider text-[#115e3b] leading-tight line-clamp-1">{it.title}</span>
-              </div>
-            </div>
-            {/* Course Badge */}
-            <div className="min-w-0 flex-1 space-y-1">
-              <span className="inline-block text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#115e3b] text-white me-keep-color" style={{ color: "#ffffff" }}>
-                {it.category || "Course"}
-              </span>
-              <p className="font-display text-lg font-bold text-[#0f291e] leading-tight line-clamp-2">{it.title}</p>
-              <p className="text-[10px] font-medium text-[#475569]">With Dr. Subrata Saha</p>
-            </div>
-          </div>
-        </div>
-      )}
+      <CourseCover it={it} />
       <div className="p-6 flex flex-col flex-1 bg-white">
         <p className="text-[10px] uppercase tracking-widest font-semibold text-[#9a6e10]">
           {[it.category, it.class_level].filter(Boolean).join(" · ") || "Programme"}
