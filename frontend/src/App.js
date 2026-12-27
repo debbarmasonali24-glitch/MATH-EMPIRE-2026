@@ -17,6 +17,8 @@ import SitePreview from "./pages/SitePreview";
 import MaintenancePage from "./MaintenancePage";
 import MaintenanceGate from "./MaintenanceGate";
 import OfficialAppPage from "./pages/OfficialAppPage";
+import AdminScannerApp from "./pages/AdminScannerApp";
+import PaperScannerApp from "./pages/PaperScannerApp";
 import LogoLoader from "./components/LogoLoader";
 function Guard({ children, student }) {
   const { user } = useAuth();
@@ -67,6 +69,8 @@ export default function App() {
             </Route>
             <Route path="/site-preview" element={<SitePreview />} />
             <Route path="/app" element={<OfficialAppPage />} />
+            <Route path="/admin-scanner-app" element={<AdminScannerApp />} />
+            <Route path="/paper-scanner-app" element={<PaperScannerApp />} />
             <Route path="/maintenance" element={<MaintenancePage />} />
             <Route path="/login" element={<Login />} />
             <Route path="/reset-password" element={<ResetPassword />} />

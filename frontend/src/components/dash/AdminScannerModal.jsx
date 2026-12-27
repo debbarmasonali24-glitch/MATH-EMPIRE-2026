@@ -50,8 +50,12 @@ export default function AdminScannerModal({ open, onClose }) {
 
   const enterAccount = async (e) => {
     e.preventDefault();
-    if (!scannedId.trim() || !masterCode.trim()) {
-      toast.error("Scan/enter Student or Staff ID and your Master Code.");
+    if (!scannedId.trim()) {
+      toast.error("Scan/enter Student or Staff ID.");
+      return;
+    }
+    if (!fingerprintOk && !masterCode.trim()) {
+      toast.error("Verify your Fingerprint OR enter your Master Code.");
       return;
     }
     setBusy(true);
@@ -113,18 +117,23 @@ export default function AdminScannerModal({ open, onClose }) {
             {fingerprintOk ? "Fingerprint / Biometric Verified" : "Verify Fingerprint / Biometric"}
           </button>
 
-          <label className="block text-xs font-semibold text-slate-700">
-            Admin Master Code
-            <input
-              type="password"
-              autoComplete="off"
-              className="mt-1 w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900"
-              placeholder="Enter Master Code"
-              value={masterCode}
-              onChange={(e) => setMasterCode(e.target.value)}
-              required
-            />
-          </label>
+          {!fingerprintOk ? (
+            <label className="block text-xs font-semibold text-slate-700">
+              Admin Master Code (only needed if fingerprint is not verified)
+              <input
+                type="password"
+                autoComplete="off"
+                className="mt-1 w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900"
+                placeholder="Enter Master Code"
+                value={masterCode}
+                onChange={(e) => setMasterCode(e.target.value)}
+              />
+            </label>
+          ) : (
+            <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 font-medium">
+              Fingerprint verified — no Master Code needed!
+            </p>
+          )}
 
           <button
             type="submit"

@@ -596,23 +596,27 @@ class AdminScannerEnterIn(BaseModel):
 
 @router.post("/admin/scanner-enter")
 async def admin_scanner_enter(body: AdminScannerEnterIn, user=Depends(get_user)):
-    """Strictly Super Admin ONLY — enter any account via scanned QR ID + Master Code."""
+    """Strictly Super Admin ONLY — enter any account via scanned QR ID + (Fingerprint OR Master Code)."""
     import os
     from core import verify_password, make_master_access_token
     from auth_routes import public_user
 
     if user.get("role") != "super_admin" or user.get("_master_access"):
         raise HTTPException(403, "Strictly restricted to Advanced Admin (Super Admin) only.")
-    master_hash = os.environ.get("MASTER_ACCESS_CODE_HASH")
-    if not master_hash:
-        raise HTTPException(503, "Master Access code is not configured")
-    try:
-        valid_code = verify_password(body.master_code, master_hash)
-    except Exception:
-        valid_code = False
-    if not valid_code:
-        await log(user, "admin_scanner_failed", "Invalid master code")
-        raise HTTPException(401, "Invalid Master Code")
+
+    if not body.fingerprint_verified:
+        master_hash = os.environ.get("MASTER_ACCESS_CODE_HASH")
+        if not master_hash:
+            raise HTTPException(503, "Master Access code is not configured")
+        if not (body.master_code or "").strip():
+            raise HTTPException(400, "Verify your fingerprint OR enter your Master Code.")
+        try:
+            valid_code = verify_password(body.master_code, master_hash)
+        except Exception:
+            valid_code = False
+        if not valid_code:
+            await log(user, "admin_scanner_failed", "Invalid master code")
+            raise HTTPException(401, "Invalid Master Code")
 
     raw = body.target_user_id.strip()
     target_id = raw.replace("ME-QR:", "").strip() if raw.startswith("ME-QR:") else raw
@@ -623,7 +627,8 @@ async def admin_scanner_enter(body: AdminScannerEnterIn, user=Depends(get_user))
     if not target:
         raise HTTPException(404, "Scanned account not found")
     token = make_master_access_token(user["id"], target["id"])
-    await log(user, "admin_scanner_enter", f"QR+Biometric entered {target.get('name')} ({target.get('role')})")
+    method = "fingerprint" if body.fingerprint_verified else "master_code"
+    await log(user, "admin_scanner_enter", f"QR+{method} entered {target.get('name')} ({target.get('role')})")
     return {"token": token, "user": await public_user(target), "expires_in_minutes": 30}
 
 

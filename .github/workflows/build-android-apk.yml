@@ -164,8 +164,8 @@ jobs:
           }
 
           build_variant "com.mathempire.student" "Math Empire" "https://math-empire-2026-4.onrender.com/#/student" "MathEmpire-Student.apk" "#0e2433" "14,36,51"
-          build_variant "com.mathempire.adminscanner" "ME Admin Scanner" "https://math-empire-2026-4.onrender.com/#/dashboard/admin-hub" "MathEmpire-Admin-Scanner.apk" "#1e3a8a" "30,58,138"
-          build_variant "com.mathempire.paperscanner" "ME Paper Scanner" "https://math-empire-2026-4.onrender.com/#/dashboard/paper-scanner" "MathEmpire-Paper-Scanner.apk" "#0f766e" "15,118,110"
+          build_variant "com.mathempire.adminscanner" "ME Admin Scanner" "https://math-empire-2026-4.onrender.com/#/admin-scanner-app" "MathEmpire-Admin-Scanner.apk" "#1e3a8a" "30,58,138"
+          build_variant "com.mathempire.paperscanner" "ME Paper Scanner" "https://math-empire-2026-4.onrender.com/#/paper-scanner-app" "MathEmpire-Paper-Scanner.apk" "#0f766e" "15,118,110"
 
           # Restore default Student capacitor.config.json
           git checkout -- mobile-app/capacitor.config.json || true

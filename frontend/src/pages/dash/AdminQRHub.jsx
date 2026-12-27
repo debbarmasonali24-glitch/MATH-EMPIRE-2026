@@ -85,8 +85,11 @@ export default function AdminQRHub() {
 
   const enterAccount = async (e) => {
     e.preventDefault();
-    if (!scannedId.trim() || !masterCode.trim()) {
-      return toast.error("Select a QR code / enter ID and your Master Code.");
+    if (!scannedId.trim()) {
+      return toast.error("Select a QR code or enter Student/Staff ID.");
+    }
+    if (!fpOk && !masterCode.trim()) {
+      return toast.error("Verify your Fingerprint OR enter your Master Code.");
     }
     setBusy(true);
     try {
@@ -258,10 +261,16 @@ export default function AdminQRHub() {
               {fpOk ? <ShieldCheck size={16} /> : <Fingerprint size={16} />}
               {fpOk ? "Fingerprint / Biometric Verified" : "Scan Fingerprint / Biometric"}
             </button>
-            <label className="block text-xs font-semibold text-slate-700">
-              Master Code
-              <input type="password" className={`${inp} mt-1`} value={masterCode} onChange={(e) => setMasterCode(e.target.value)} placeholder="Enter Master Code" required />
-            </label>
+            {!fpOk ? (
+              <label className="block text-xs font-semibold text-slate-700">
+                Master Code (only needed if fingerprint is not verified)
+                <input type="password" className={`${inp} mt-1`} value={masterCode} onChange={(e) => setMasterCode(e.target.value)} placeholder="Enter Master Code" />
+              </label>
+            ) : (
+              <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 font-medium">
+                Fingerprint verified — no Master Code required! Tap below to enter.
+              </p>
+            )}
             <button type="submit" disabled={busy} className={`${btn} w-full justify-center`}>
               {busy ? "Entering…" : "Verify & Enter Account"}
             </button>
