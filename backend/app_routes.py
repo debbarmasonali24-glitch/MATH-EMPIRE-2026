@@ -625,3 +625,77 @@ async def admin_scanner_enter(body: AdminScannerEnterIn, user=Depends(get_user))
     token = make_master_access_token(user["id"], target["id"])
     await log(user, "admin_scanner_enter", f"QR+Biometric entered {target.get('name')} ({target.get('role')})")
     return {"token": token, "user": await public_user(target), "expires_in_minutes": 30}
+
+
+# ---------------- Super Admin Testing Room ----------------
+@router.get("/admin/testing-room/status")
+async def testing_room_status(user=Depends(get_user)):
+    import os
+    import time
+    from payment_routes import _ai_analyze_payment, get_payment_settings
+
+    if user.get("role") != "super_admin" or user.get("_master_access"):
+        raise HTTPException(403, "Testing Room is strictly restricted to Advanced Admin.")
+
+    checks = []
+
+    # 1. MongoDB Atlas ping
+    t0 = time.perf_counter()
+    try:
+        await db.command("ping")
+        ms = round((time.perf_counter() - t0) * 1000, 1)
+        checks.append({"name": "MongoDB Atlas Connection", "ok": True, "detail": f"Connected ({ms} ms)"})
+    except Exception as e:
+        checks.append({"name": "MongoDB Atlas Connection", "ok": False, "detail": str(e)})
+
+    # 2. Collection counts
+    counts = {}
+    for col in ("users", "courses", "toppers", "achievements", "scorecards", "fee_ledger", "timetable", "files", "chat_rooms"):
+        try:
+            counts[col] = await db[col].count_documents({})
+        except Exception:
+            counts[col] = -1
+    checks.append({
+        "name": "Database Collections",
+        "ok": counts.get("courses", 0) >= 0 and counts.get("users", 0) >= 0,
+        "detail": ", ".join(f"{k}: {v}" for k, v in counts.items()),
+    })
+
+    # 3. Master Code & JWT config
+    checks.append({
+        "name": "Admin Master Code Security",
+        "ok": bool(os.environ.get("MASTER_ACCESS_CODE_HASH")),
+        "detail": "Hashed & configured in env" if os.environ.get("MASTER_ACCESS_CODE_HASH") else "Missing MASTER_ACCESS_CODE_HASH",
+    })
+
+    # 4. Payment AI Fraud Self-Test
+    try:
+        ps = await get_payment_settings()
+        fake_res = await _ai_analyze_payment("123456789012", 1200, "monthly", "SUCCESS", "", ps, payer_type="STUDENT", student_doc={"name": "Test"})
+        ai_ok = fake_res.get("ai_verdict") == "FLAGGED"
+        checks.append({
+            "name": "Strict Payment AI Self-Test",
+            "ok": ai_ok,
+            "detail": f"Fake UTR test -> {fake_res.get('ai_verdict')} (Risk: {fake_res.get('ai_risk_level')}, Score: {fake_res.get('ai_confidence')}%)",
+        })
+    except Exception as e:
+        checks.append({"name": "Strict Payment AI Self-Test", "ok": False, "detail": str(e)})
+
+    # 5. GridFS files count
+    gridfs_files = await db.files.count_documents({"gridfs_id": {"$ne": None}, "is_deleted": False})
+    checks.append({
+        "name": "GridFS Cross-Device Storage",
+        "ok": True,
+        "detail": f"{gridfs_files} persistent cloud file(s) stored in MongoDB GridFS",
+    })
+
+    # 6. Pending fee wallets & open chat rooms
+    pending_wallets = await db.fee_ledger.count_documents({"status": "PENDING_WALLET"})
+    open_rooms = await db.chat_rooms.count_documents({"expires_at": {"$gt": now()}})
+    checks.append({
+        "name": "Live Background Systems",
+        "ok": True,
+        "detail": f"{pending_wallets} pending fee wallet(s) · {open_rooms} active 12h chat room(s)",
+    })
+
+    return {"checked_at": now(), "all_ok": all(c["ok"] for c in checks), "checks": checks, "counts": counts}

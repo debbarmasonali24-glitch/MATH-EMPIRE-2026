@@ -416,15 +416,50 @@ const totalMaximum = r.reduce(
 
 function Messages() {
   const [m, load] = useGet("/messages");
+  const [room, setRoom] = useState(null);
   const [body, setBody] = useState("");
+  const loadRoom = useCallback(() => {
+    api.get("/chat-room/status").then((r) => setRoom(r.data)).catch(() => setRoom({ open: false }));
+  }, []);
+  useEffect(() => { loadRoom(); }, [loadRoom]);
   const send = async () => {
     if (!body.trim()) return;
-    try { await api.post("/messages", { to_type: "staff", body }); toast.success("Sent to institute staff"); setBody(""); load(); } catch (e) { toast.error(errMsg(e)); }
+    try {
+      await api.post("/messages", { to_type: "staff", body });
+      toast.success("Sent to institute staff");
+      setBody("");
+      load();
+      loadRoom();
+    } catch (e) {
+      toast.error(errMsg(e));
+      loadRoom();
+    }
   };
+  const roomOpen = room?.open === true;
+  const remHours = room?.remaining_seconds ? Math.floor(room.remaining_seconds / 3600) : 0;
+  const remMins = room?.remaining_seconds ? Math.floor((room.remaining_seconds % 3600) / 60) : 0;
   return (
     <div className="space-y-4">
-      <Panel className="p-4 flex gap-2"><input className={inp} placeholder="Ask your teacher or the institute…" value={body} onChange={(e) => setBody(e.target.value)} data-testid="student-msg-input" />
-        <button className={btn} onClick={send} data-testid="student-msg-send"><Send size={14} /> Send</button></Panel>
+      {room && (
+        <div className={`p-3.5 rounded-xl border text-xs font-medium ${
+          roomOpen ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-amber-50 border-amber-300 text-amber-900"
+        }`}>
+          {roomOpen
+            ? `12-Hour Chat Room OPEN with ${room.opened_by_name || "Staff"} · Time left: ${remHours}h ${remMins}m`
+            : (room.reason || "12-hour chat room is closed. You can read messages below; staff can send a new message to reopen replies.")}
+        </div>
+      )}
+      <Panel className="p-4 flex gap-2">
+        <input
+          className={inp}
+          placeholder={roomOpen ? "Reply inside your 12-hour chat room…" : "Chat room closed (wait for staff to message first)…"}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          disabled={!roomOpen}
+          data-testid="student-msg-input"
+        />
+        <button className={btn} onClick={send} disabled={!roomOpen} data-testid="student-msg-send"><Send size={14} /> Send</button>
+      </Panel>
       <Panel className="p-4">{!m ? <Loading /> : !m.length ? <Empty text="No messages yet." /> : m.map((x) => (
         <div key={x.id} className="py-3 border-b border-[#2a3558]/60" data-testid={`student-message-${x.id}`}>
           <p className="text-sm"><b>{x.from_name}</b> <span className="font-mono-me text-xs text-[#9AA3B8]">{x.from_alias}</span> → {x.to_name} <span className="text-xs text-[#9AA3B8]">· {fmtDate(x.created_at)}</span></p>

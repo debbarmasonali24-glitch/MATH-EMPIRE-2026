@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes, Navigate, Link } from "react-router-dom";
 import { LayoutDashboard, FileUser, Users, UsersRound, ShieldCheck, ClipboardList, MessageSquare, Bell, BookOpen, Video, Image, Trophy, Award,
-  Library, Quote, Palette, ScrollText, DatabaseBackup, KeyRound, LogOut, Menu, FileText, FolderOpen, GraduationCap, ExternalLink, Search, Eye, ShieldAlert, ArrowLeft, Smartphone, Calendar, QrCode, Camera } from "lucide-react";
+  Library, Quote, Palette, ScrollText, DatabaseBackup, KeyRound, LogOut, Menu, FileText, FolderOpen, GraduationCap, ExternalLink, Search, Eye, ShieldAlert, ArrowLeft, Smartphone, Calendar, QrCode, Camera, FlaskConical } from "lucide-react";
 import { useAuth, PANEL_NAMES } from "../../lib/auth";
 import CrudManager from "../../components/dash/CrudManager";
 import { CONTENT } from "../../components/dash/modules";
@@ -21,6 +21,7 @@ import PaymentsLedger from "./PaymentsLedger";
 import TimetableAdmin from "./TimetableAdmin";
 import AdminQRHub from "./AdminQRHub";
 import PaperScanner from "./PaperScanner";
+import TestingRoom from "./TestingRoom";
 import AdminScannerModal from "../../components/dash/AdminScannerModal";
 import MasterAccessPanel from "../../components/dash/MasterAccessPanel";
 import FestivalLogo from "../../components/FestivalLogo";
@@ -209,6 +210,7 @@ export default function Dashboard() {
       ["media", "Media Library", Image, can("manage_videos", "manage_gallery", "manage_courses", "manage_toppers", "manage_achievements")],
     ]],
    ["System", [
+  ["testing-room", "Testing Room", FlaskConical, sa && !user._master_access],
   ["admin-hub", "Admin QR & Contacts Hub", QrCode, sa],
   ["app-control", "App & APK Control", Smartphone, sa],
   ["logs", "Activity Logs", ScrollText, can("view_logs")],
@@ -286,6 +288,7 @@ export default function Dashboard() {
             <Route path="timetable" element={<TimetableAdmin />} />
             <Route path="scorecards" element={<ScorecardsAdmin />} />
             <Route path="payments" element={<PaymentsLedger />} />
+            {sa && <Route path="testing-room" element={<TestingRoom />} />}
             {sa && <Route path="admin-hub" element={<AdminQRHub />} />}
             {sa && <Route path="app-control" element={<AppControl />} />}
             <Route path="messages" element={<Messages />} />

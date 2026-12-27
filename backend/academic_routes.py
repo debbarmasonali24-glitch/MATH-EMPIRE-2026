@@ -950,19 +950,59 @@ class MessageIn(BaseModel):
     reply_to_id: Optional[str] = ""
 
 
+@router.get("/chat-room/status")
+async def chat_room_status(student_id: str = "", user=Depends(get_user)):
+    target_id = user["id"] if user.get("role") == "student" else student_id
+    if not target_id:
+        return {"open": False, "reason": "No student selected"}
+    room = await db.chat_rooms.find_one({"student_id": target_id}, {"_id": 0})
+    if not room or not room.get("expires_at"):
+        return {"open": False, "exists": False, "reason": "Waiting for a staff member to start a 12-hour chat room."}
+    exp = _parse_dt(room["expires_at"])
+    now_dt = datetime.now(timezone.utc)
+    if not exp or now_dt >= exp:
+        return {
+            "open": False,
+            "exists": True,
+            "expired": True,
+            "expires_at": room["expires_at"],
+            "opened_by_name": room.get("opened_by_name", "Staff"),
+            "reason": "This 12-hour chat room has expired. You can still view messages, and staff can send a new message to reopen it.",
+        }
+    rem_sec = int((exp - now_dt).total_seconds())
+    return {
+        "open": True,
+        "exists": True,
+        "expired": False,
+        "expires_at": room["expires_at"],
+        "remaining_seconds": rem_sec,
+        "opened_by_name": room.get("opened_by_name", "Staff"),
+    }
+
+
 @router.post("/messages")
 async def send_message(body: MessageIn, user=Depends(get_user)):
     data = sanitize(body.model_dump())
     if not data["body"].strip():
         raise HTTPException(400, "Message cannot be empty")
     to_name = ""
+    chat_expires_at = None
     if user["role"] == "student":
         ensure_student_approved(user)
         if data["to_type"] != "staff":
             raise HTTPException(403, "Students can only message the institute staff")
+        # Enforce 12-hour chat room window for individual student replies
+        room = await db.chat_rooms.find_one({"student_id": user["id"]}, {"_id": 0})
+        exp = _parse_dt(room.get("expires_at")) if room else None
+        if not room or not exp or datetime.now(timezone.utc) >= exp:
+            raise HTTPException(
+                403,
+                "This 12-hour chat room has expired. You can still read past messages, and a staff member can send a new message to reopen it.",
+            )
         recipients = await staff_ids_with("send_messages")
         to_name = "Institute staff"
         data["kind"] = "message"
+        chat_expires_at = room["expires_at"]
     else:
         if not has(user, "send_messages"):
             raise HTTPException(403, "You do not have permission to send messages")
@@ -971,6 +1011,22 @@ async def send_message(body: MessageIn, user=Depends(get_user)):
             if not st:
                 raise HTTPException(404, "Student not found")
             recipients, to_name = [st["id"]], st["name"]
+            # Open / extend a 12-hour individual chat room for this student
+            chat_expires_at = (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat()
+            await db.chat_rooms.update_one(
+                {"student_id": st["id"]},
+                {
+                    "$set": {
+                        "student_id": st["id"],
+                        "student_name": st["name"],
+                        "opened_by_id": user["id"],
+                        "opened_by_name": user["name"],
+                        "opened_at": now(),
+                        "expires_at": chat_expires_at,
+                    }
+                },
+                upsert=True,
+            )
         elif data["to_type"] == "group":
             c = await db.courses.find_one({"id": data["to_id"]}, {"_id": 0, "title": 1})
             if not c:
@@ -982,7 +1038,7 @@ async def send_message(body: MessageIn, user=Depends(get_user)):
             raise HTTPException(400, "Invalid recipient")
     msg = {**data, "id": new_id(), "from_id": user["id"], "from_name": user["name"], "from_role": user["role"],
            "from_alias": user.get("support_alias") or (support_alias(user["role"]) if is_staff(user) else user.get("student_id", "")),
-           "to_name": to_name, "recipients_count": len(recipients), "created_at": now()}
+           "to_name": to_name, "recipients_count": len(recipients), "chat_expires_at": chat_expires_at, "created_at": now()}
     await db.messages.insert_one(dict(msg))
     ntype = {"announcement": "teacher_announcement", "test": "new_test", "material": "study_material"}.get(data["kind"], "group_message")
     await notify([r for r in recipients if r != user["id"]], ntype, f"{msg['from_name']}: {data.get('subject') or data['kind'].title()}",

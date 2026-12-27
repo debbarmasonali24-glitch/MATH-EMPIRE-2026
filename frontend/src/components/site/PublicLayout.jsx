@@ -53,6 +53,23 @@ export function Logo({ settings, small }) {
 export function SiteHeader({ settings, pages, preview }) {
   const [open, setOpen] = useState(false);
   const { user } = useAuth() || {};
+  const navTo = useNavigate();
+  const loc = useLocation();
+  const goToCourses = () => {
+    setOpen(false);
+    const tryScroll = () => {
+      const el = document.getElementById("courses") || document.querySelector("[data-testid*='section-collection']");
+      if (el) { el.scrollIntoView({ behavior: "smooth", block: "start" }); return true; }
+      return false;
+    };
+    if (loc.pathname === "/") { tryScroll(); return; }
+    navTo("/");
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      if (tryScroll() || tries >= 25) clearInterval(timer);
+    }, 100);
+  };
   const goToApp = useScrollToApp(() => setOpen(false));
   const h = settings.header || {};
   const nav = [...pages].filter((p) => p.show_in_nav).sort((a, b) => (a.nav_order || 0) - (b.nav_order || 0));
@@ -67,11 +84,7 @@ export function SiteHeader({ settings, pages, preview }) {
           {nav.map((p) => <NavLink key={p.slug} to={link(p)} end className={cls} data-testid={`nav-${p.slug}`}>{p.title}</NavLink>)}
           <button
             type="button"
-            onClick={() => {
-              const scroll = () => document.getElementById("courses")?.scrollIntoView({ behavior: "smooth", block: "start" });
-              if (window.location.hash === "#/" || window.location.hash === "") scroll();
-              else { window.location.hash = "#/"; setTimeout(scroll, 200); }
-            }}
+            onClick={goToCourses}
             className="text-[13px] whitespace-nowrap transition-colors text-[#1f2937] hover:text-[#115e3b] font-medium cursor-pointer"
             data-testid="nav-courses"
           >
@@ -98,6 +111,7 @@ export function SiteHeader({ settings, pages, preview }) {
         <div className="xl:hidden px-6 pb-6 pt-2 flex flex-col gap-3.5 bg-white border-t border-slate-200 max-h-[calc(100vh-5rem)] overflow-y-auto" data-testid="mobile-menu">
           {nav.map((p) => <NavLink key={p.slug} to={link(p)} end className={cls} onClick={() => setOpen(false)}>{p.title}</NavLink>)}
           <NavLink to="/admission" className={cls} onClick={() => setOpen(false)}>Student Admission</NavLink>
+          <button type="button" onClick={goToCourses} className="text-left text-sm font-medium text-[#1f2937]" data-testid="mobile-nav-courses">Courses</button>
           <Link to="/app" className="text-left text-sm font-semibold inline-flex items-center gap-1.5 text-[#0f766e]" onClick={() => setOpen(false)} data-testid="mobile-nav-download-app">
             <Download size={14} /> Official App Download
           </Link>

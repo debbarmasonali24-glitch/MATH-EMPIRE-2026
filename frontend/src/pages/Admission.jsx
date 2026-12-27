@@ -11,7 +11,7 @@ const FIELDS = [
   [["school", "School name"], ["class_level", "Class", "select", ["Class VIII", "Class IX", "Class X", "Class XI", "Class XII"]], ["board", "Board", "select", ["CBSE", "TBSE", "ICSE", "ISC", "Other"]], ["academic_info", "Academic information (last exam marks, goals)", "textarea", null, true]],
   [["course_id", "Selected course", "course"], ["address", "Full address", "textarea"]],
 ];
-const inputCls = "w-full bg-[#0B132B] border border-[#2a3558] focus:border-[#D4AF37] outline-none px-4 py-3 rounded-sm text-[#FFFFF0] transition-colors";
+const inputCls = "w-full bg-white border border-slate-300 focus:border-[#115e3b] outline-none px-4 py-3 rounded-lg text-slate-900 transition-colors";
 
 function Field({ f, form, set, courses }) {
   const [key, label, type = "text", opts, optional] = f;
@@ -97,11 +97,11 @@ export default function Admission() {
   };
 
   return (
-    <section className="pt-36 pb-24 me-math-bg min-h-screen">
+    <section className="pt-36 pb-24 min-h-screen bg-[#f3efe6]">
       <div className="max-w-3xl mx-auto px-6">
-        <p className="uppercase tracking-[0.3em] text-xs text-[#D4AF37]">Online Admission {new Date().getFullYear()}</p>
-        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl mt-4 text-[#FFFFF0]">Apply to Math Empire</h1>
-        <div className="mt-10 bg-[#1C2541]/90 border border-[#D4AF37]/20 p-6 md:p-10 rounded-md">
+        <p className="uppercase tracking-[0.28em] text-xs font-semibold text-[#9a6e10]">Online Admission {new Date().getFullYear()}</p>
+        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl mt-3 text-[#0f291e] font-bold">Apply to Math Empire</h1>
+        <div className="mt-8 bg-white border border-[#d8d0bf] shadow-sm p-6 md:p-10 rounded-2xl">
           {res ? <Done res={res} /> : (
             <>
               <ol className="flex gap-2 mb-10" data-testid="admission-stepper">
