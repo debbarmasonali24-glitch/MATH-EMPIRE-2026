@@ -410,10 +410,13 @@ function TestEditor({ initial, courses, onSaved, onClose }) {
     if (!t.questions.length) return toast.error("Add at least one question");
     if (t.questions.some((q) => !q.text?.trim())) return toast.error("Every question needs question text");
     if (["jeeMain", "jeeAdvanced"].includes(t.marking_scheme)) {
-      if (t.slots?.length !== 4 || t.slots.some((slot) => {
-        if (!slot.start_at || !slot.end_at) return true;
-        return new Date(slot.end_at) <= new Date(slot.start_at);
-      })) return toast.error("Please enter valid start and end times for all 4 JEE slots");
+      const filled = (t.slots || []).filter((slot) => slot.start_at || slot.end_at);
+      if (filled.length < 1) {
+        return toast.error("Please enter valid start and end times for at least 1 JEE slot");
+      }
+      if (filled.some((slot) => !slot.start_at || !slot.end_at || new Date(slot.end_at) <= new Date(slot.start_at))) {
+        return toast.error("Each filled JEE slot must have a valid start and end time");
+      }
     }
 
     setBusy(true);
@@ -434,12 +437,14 @@ function TestEditor({ initial, courses, onSaved, onClose }) {
       start_at: t.start_at ? new Date(t.start_at).toISOString() : "",
       end_at: t.end_at ? new Date(t.end_at).toISOString() : "",
       slots: ["jeeMain", "jeeAdvanced"].includes(t.marking_scheme)
-        ? t.slots.map((slot, i) => ({
-            id: slot.id || `slot-${i + 1}`,
-            label: `Slot ${i + 1}`,
-            start_at: new Date(slot.start_at).toISOString(),
-            end_at: new Date(slot.end_at).toISOString(),
-          }))
+        ? (t.slots || [])
+            .filter((slot) => slot.start_at && slot.end_at)
+            .map((slot, i) => ({
+              id: slot.id || `slot-${i + 1}`,
+              label: slot.label || `Slot ${i + 1}`,
+              start_at: new Date(slot.start_at).toISOString(),
+              end_at: new Date(slot.end_at).toISOString(),
+            }))
         : [],
       duration_min: Number(t.duration_min) || 30,
     };
@@ -502,7 +507,7 @@ function TestEditor({ initial, courses, onSaved, onClose }) {
         <div className="border border-[#D4AF37]/40 rounded-sm p-4 space-y-3">
           <div>
             <p className="text-sm text-[#D4AF37] font-medium">JEE Exam Slots</p>
-            <p className="text-xs text-[#9AA3B8] mt-1">Configure all 4 student-selectable exam slots.</p>
+            <p className="text-xs text-[#9AA3B8] mt-1">Configure 1 to 4 exam slots. Only fill the slot(s) you need — leave extra slots blank.</p>
           </div>
           {t.slots.map((slot, i) => (
             <div key={slot.id || i} className="grid md:grid-cols-2 gap-3 border-t border-[#2a3558] pt-3">

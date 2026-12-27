@@ -25,28 +25,28 @@
   font-family: "IBM Plex Sans", "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
-/* ---------- Sidebar ---------- */
+/* ---------- Sidebar (High-contrast crisp light HMS sidebar) ---------- */
 .me-dashboard aside {
   width: 264px;
   min-width: 264px;
   height: 100vh;
-  background: linear-gradient(180deg, var(--hms-sidebar) 0%, var(--hms-sidebar-dark) 100%) !important;
-  border-right: 1px solid var(--hms-sidebar-border) !important;
-  box-shadow: 4px 0 20px rgba(14, 36, 51, 0.14);
+  background: #ffffff !important;
+  border-right: 1px solid #dbe3ec !important;
+  box-shadow: 2px 0 14px rgba(14, 36, 51, 0.05);
 }
 
 .me-dashboard aside > div:first-child {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: var(--hms-sidebar-border) !important;
-  padding: 20px 18px;
+  background: #ffffff !important;
+  border-color: #dbe3ec !important;
+  padding: 18px 16px;
 }
 
 .me-dashboard aside nav {
-  padding: 16px 12px;
+  padding: 14px 12px;
 }
 
 .me-dashboard aside nav p {
-  color: #7ea3bc !important;
+  color: #64748b !important;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -55,42 +55,46 @@
 }
 
 .me-dashboard aside nav a {
-  color: #cbdce7 !important;
-  border-radius: 8px !important;
+  color: #1e293b !important;
+  background: #f8fafc !important;
+  border: 1px solid #edf2f7 !important;
+  border-radius: 10px !important;
   padding: 9px 12px !important;
-  margin: 2px 0;
+  margin: 3px 0;
   font-size: 13px;
   font-weight: 500;
-  border-left: 3px solid transparent;
-  transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
-.me-dashboard aside nav a:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #ffffff !important;
+.me-dashboard aside nav a:hover,
+.me-dashboard aside nav a:focus {
+  background: #e6f7f5 !important;
+  color: #0f766e !important;
+  border-color: #99f6e4 !important;
 }
 
 .me-dashboard aside nav a[class*="bg-[#D4AF37]"],
-.me-dashboard aside nav a[aria-current="page"] {
+.me-dashboard aside nav a[aria-current="page"],
+.me-dashboard aside nav a[aria-current="page"]:hover {
   background: linear-gradient(90deg, var(--hms-primary) 0%, #0d9488 100%) !important;
   color: #ffffff !important;
-  border-left: 3px solid #5eead4;
-  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.28);
+  border-color: #0f766e !important;
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.25);
 }
 
 .me-dashboard aside > div:last-child {
-  background: rgba(0, 0, 0, 0.18);
-  border-color: var(--hms-sidebar-border) !important;
+  background: #f8fafc !important;
+  border-color: #dbe3ec !important;
   padding: 16px;
 }
 
 .me-dashboard aside > div:last-child p:first-child {
-  color: #f8fafc !important;
+  color: #0f172a !important;
   font-weight: 600;
 }
 
 .me-dashboard aside > div:last-child p:nth-child(2) {
-  color: #94b2c7 !important;
+  color: #64748b !important;
 }
 
 /* ---------- Top Header Bar ---------- */

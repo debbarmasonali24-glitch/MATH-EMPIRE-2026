@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes, Navigate, Link } from "react-router-dom";
 import { LayoutDashboard, FileUser, Users, UsersRound, ShieldCheck, ClipboardList, MessageSquare, Bell, BookOpen, Video, Image, Trophy, Award,
-  Library, Quote, Palette, ScrollText, DatabaseBackup, KeyRound, LogOut, Menu, FileText, FolderOpen, GraduationCap, ExternalLink, Search, Eye, ShieldAlert, ArrowLeft, Smartphone, Calendar, QrCode } from "lucide-react";
+  Library, Quote, Palette, ScrollText, DatabaseBackup, KeyRound, LogOut, Menu, FileText, FolderOpen, GraduationCap, ExternalLink, Search, Eye, ShieldAlert, ArrowLeft, Smartphone, Calendar, QrCode, Camera } from "lucide-react";
 import { useAuth, PANEL_NAMES } from "../../lib/auth";
 import CrudManager from "../../components/dash/CrudManager";
 import { CONTENT } from "../../components/dash/modules";
@@ -19,6 +19,8 @@ import Designer from "./Designer";
 import AppControl, { ScorecardsAdmin } from "./AppControl";
 import PaymentsLedger from "./PaymentsLedger";
 import TimetableAdmin from "./TimetableAdmin";
+import AdminQRHub from "./AdminQRHub";
+import PaperScanner from "./PaperScanner";
 import AdminScannerModal from "../../components/dash/AdminScannerModal";
 import MasterAccessPanel from "../../components/dash/MasterAccessPanel";
 import FestivalLogo from "../../components/FestivalLogo";
@@ -191,6 +193,7 @@ export default function Dashboard() {
     ]],
     ["Academics", [
       ["tests", "Online Tests", ClipboardList, can("manage_tests", "restore_exams")],
+      ["paper-scanner", "Paper & Notes Scanner", Camera, sa || ["admin", "management", "teacher"].includes(user.role)],
       ["timetable", "Timetable", Calendar, sa || ["admin", "management", "teacher"].includes(user.role)],
       ["scorecards", "Scorecards (Top 3)", Trophy, sa || can("manage_tests", "manage_students")],
       ["payments", "Fees AI & Face Lock", ShieldCheck, sa || ["admin", "management", "teacher"].includes(user.role)],
@@ -206,6 +209,7 @@ export default function Dashboard() {
       ["media", "Media Library", Image, can("manage_videos", "manage_gallery", "manage_courses", "manage_toppers", "manage_achievements")],
     ]],
    ["System", [
+  ["admin-hub", "Admin QR & Contacts Hub", QrCode, sa],
   ["app-control", "App & APK Control", Smartphone, sa],
   ["logs", "Activity Logs", ScrollText, can("view_logs")],
   ["backup", "Backup & Recovery", DatabaseBackup, sa],
@@ -278,9 +282,11 @@ export default function Dashboard() {
             <Route path="roles" element={<Roles />} />
             <Route path="groups" element={<Groups />} />
             <Route path="tests" element={<Tests />} />
+            <Route path="paper-scanner" element={<PaperScanner />} />
             <Route path="timetable" element={<TimetableAdmin />} />
             <Route path="scorecards" element={<ScorecardsAdmin />} />
             <Route path="payments" element={<PaymentsLedger />} />
+            {sa && <Route path="admin-hub" element={<AdminQRHub />} />}
             {sa && <Route path="app-control" element={<AppControl />} />}
             <Route path="messages" element={<Messages />} />
             <Route path="notifications" element={<NotificationsPage />} />

@@ -181,11 +181,13 @@ async def _save_test(body: TestIn, user, tid=None):
     data = sanitize(body.model_dump())
 
     if body.marking_scheme in ("jeeMain", "jeeAdvanced"):
-        if len(body.slots) != 4:
-            raise HTTPException(400, "JEE exams require exactly 4 exam slots")
+        # Allow teachers to configure 1 to 4 exam slots — only filled slots are required!
+        filled_slots = [s for s in (body.slots or []) if s.get("start_at") and s.get("end_at")]
+        if len(filled_slots) < 1:
+            raise HTTPException(400, "Please configure at least 1 exam slot for a JEE exam")
 
         normalized_slots = []
-        for index, slot in enumerate(body.slots):
+        for index, slot in enumerate(filled_slots):
             start_at = slot.get("start_at")
             end_at = slot.get("end_at")
 
@@ -200,7 +202,7 @@ async def _save_test(body: TestIn, user, tid=None):
 
             normalized_slots.append({
                 "id": str(slot.get("id") or new_id()),
-                "label": f"Slot {index + 1}",
+                "label": str(slot.get("label") or f"Slot {index + 1}"),
                 "start_at": start_dt.astimezone(timezone.utc).isoformat(),
                 "end_at": end_dt.astimezone(timezone.utc).isoformat()
             })

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Loader2, Eye, EyeOff, Copy, Clock, ScanFace } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { api, errMsg, fileUrl } from "../lib/api";
+import FaceId3DOverlay from "../components/FaceId3DOverlay";
 
 export const AuthShell = ({ title, sub, children }) => (
   <div className="min-h-screen grid lg:grid-cols-2 bg-[#0B132B]">
@@ -71,6 +72,8 @@ export default function Login() {
   const [newPw, setNewPw] = useState("");
   const [newPw2, setNewPw2] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [faceAnim, setFaceAnim] = useState(false);
+  const [faceAnimStatus, setFaceAnimStatus] = useState("scanning");
   const savedFaceId = typeof window !== "undefined" ? localStorage.getItem("me_face_id") : "";
   const savedFaceCred = typeof window !== "undefined" ? localStorage.getItem("me_face_cred") : "";
 
@@ -81,16 +84,21 @@ export default function Login() {
       return;
     }
     setBusy(true);
+    setFaceAnim(true);
+    setFaceAnimStatus("scanning");
     try {
       const { data } = await api.post("/auth/face-unlock-login", {
         identifier: targetId,
         credential_id: savedFaceCred,
       });
       localStorage.setItem("me_token", data.token);
+      setFaceAnimStatus("success");
+      await new Promise((r) => setTimeout(r, 850));
       await refresh();
-      toast.success("Unlocked with Face Unlock!");
+      toast.success("Unlocked with 3D Face ID!");
       nav(data.user?.role === "student" ? "/student" : "/dashboard");
     } catch (er) {
+      setFaceAnim(false);
       toast.error(errMsg(er));
     } finally {
       setBusy(false);
@@ -296,6 +304,7 @@ export default function Login() {
       >
         {forgot ? "Back to sign in" : "Forgot password?"}
       </button>
+      <FaceId3DOverlay open={faceAnim} status={faceAnimStatus} label="Scanning 3D Face ID…" />
     </AuthShell>
   );
 }
