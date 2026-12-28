@@ -445,17 +445,49 @@ def _build_course_fees_card(
     course_id = (course_doc or {}).get("id") or student_doc.get("course_id") or ""
     course_title = (course_doc or {}).get("title") or student_doc.get("course_title") or "Assigned Course"
 
+    raw_adm = (
+        student_doc.get("admission_date")
+        or student_doc.get("enrolled_at")
+        or student_doc.get("created_at")
+        or now()
+    )
+    adm_dt = _parse_iso(str(raw_adm)) or datetime.now(timezone.utc)
+    adm_year = adm_dt.year
+    adm_month = adm_dt.month
+    adm_label = adm_dt.strftime("%d %b %Y")
+
     relevant = [
         e for e in entries
         if (not course_id or not e.get("course_id") or e.get("course_id") == course_id)
     ]
+    verified_ever_count = sum(
+        1 for e in relevant if e.get("status") in ("VERIFIED", "TRANSFERRED")
+    )
+    pending_ever_count = sum(
+        1 for e in relevant if e.get("status") == "PENDING_WALLET"
+    )
+    full_course_e = next(
+        (
+            e for e in relevant
+            if e.get("fee_type") == "course" and e.get("status") in ("VERIFIED", "TRANSFERRED")
+        ),
+        None,
+    )
+    is_fresher = (verified_ever_count == 0 and pending_ever_count == 0)
 
     months = []
     paid_count = 0
+    applicable_count = 0
+    applicable_paid_count = 0
+    unpaid_count = 0
+
     for idx, full_m in enumerate(month_names):
+        m_num = idx + 1
         short_m = short_names[idx]
         target_exact = f"{full_m} {year}".lower()
         target_short = f"{short_m} {year}".lower()
+
+        is_before_adm = (year < adm_year) or (year == adm_year and m_num < adm_month)
 
         def _matches_month(e):
             ml = (e.get("month_label") or "").strip().lower()
@@ -468,6 +500,8 @@ def _build_course_fees_card(
         m_entries = [e for e in relevant if _matches_month(e)]
         verified_e = next((e for e in m_entries if e.get("status") in ("VERIFIED", "TRANSFERRED")), None)
         pending_e = next((e for e in m_entries if e.get("status") == "PENDING_WALLET"), None)
+        if not verified_e and full_course_e and not is_before_adm:
+            verified_e = full_course_e
 
         chosen = verified_e or pending_e
         if verified_e:
@@ -475,21 +509,42 @@ def _build_course_fees_card(
             paid_count += 1
         elif pending_e:
             st = "PENDING"
+        elif is_before_adm:
+            st = "BEFORE_ADMISSION"
+        elif is_fresher:
+            st = "FRESHER"
         else:
-            st = "DUE"
+            st = "NOT_PAID"
+
+        if not is_before_adm:
+            applicable_count += 1
+            if st == "PAID":
+                applicable_paid_count += 1
+            elif st != "PENDING":
+                unpaid_count += 1
 
         months.append({
-            "month_num": idx + 1,
+            "month_num": m_num,
             "month_name": full_m,
             "short_name": short_m,
             "month_label": f"{full_m} {year}",
             "status": st,
+            "before_admission": is_before_adm,
             "amount": float(chosen.get("amount")) if chosen else float(fee_schedule.get("monthly_fee") or 0),
             "utr": chosen.get("utr", "") if chosen else "",
             "paid_at": (chosen.get("transferred_at") or chosen.get("reviewed_at") or chosen.get("created_at", "")) if chosen else "",
             "payer_name": chosen.get("payer_name", "") if chosen else "",
             "entry_id": chosen.get("id", "") if chosen else "",
         })
+
+    if is_fresher:
+        overall_fee_status = "FRESHER"
+    elif full_course_e or (applicable_count > 0 and applicable_paid_count >= applicable_count and unpaid_count == 0):
+        overall_fee_status = "PAID_COMPLETE"
+    else:
+        overall_fee_status = "NOT_PAID"
+
+    can_student_print = (overall_fee_status == "PAID_COMPLETE")
 
     verified_total = round(
         sum(float(e.get("amount") or 0) for e in relevant if e.get("status") in ("VERIFIED", "TRANSFERRED")),
@@ -505,6 +560,16 @@ def _build_course_fees_card(
         "parent_phone": student_doc.get("parent_phone", ""),
         "class_level": student_doc.get("class_level", ""),
         "approval_status": (student_doc.get("approval_status") or "PENDING").upper(),
+        "admission_date": str(raw_adm),
+        "admission_date_label": adm_label,
+        "admission_month": adm_month,
+        "admission_year": adm_year,
+        "is_fresher": is_fresher,
+        "overall_fee_status": overall_fee_status,
+        "can_student_print": can_student_print,
+        "applicable_months": applicable_count,
+        "applicable_paid_months": applicable_paid_count,
+        "unpaid_months": unpaid_count,
         "course_id": course_id,
         "course_title": course_title,
         "fee_schedule": fee_schedule,

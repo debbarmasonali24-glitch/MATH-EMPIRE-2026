@@ -34,6 +34,7 @@ export default function PaymentsLedger() {
   const [query, setQuery] = useState("");
   const [cardsData, setCardsData] = useState(null);
   const [cardCourseId, setCardCourseId] = useState("");
+  const [cardStatusFilter, setCardStatusFilter] = useState("");
   const [cardQuery, setCardQuery] = useState("");
   const [markModal, setMarkModal] = useState(null); // { card, month }
   const [markAmt, setMarkAmt] = useState("");
@@ -586,14 +587,26 @@ export default function PaymentsLedger() {
               ))}
             </div>
 
-            <div className="relative max-w-md">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                className={`${inp} pl-9`}
-                placeholder="Search student name, phone number, or Student ID…"
-                value={cardQuery}
-                onChange={(e) => setCardQuery(e.target.value)}
-              />
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative flex-1 min-w-[220px] max-w-md">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  className={`${inp} pl-9`}
+                  placeholder="Search student name, phone number, or Student ID…"
+                  value={cardQuery}
+                  onChange={(e) => setCardQuery(e.target.value)}
+                />
+              </div>
+              <select
+                className={`${inp} w-auto`}
+                value={cardStatusFilter}
+                onChange={(e) => setCardStatusFilter(e.target.value)}
+              >
+                <option value="">All Fee Card Statuses</option>
+                <option value="PAID_COMPLETE">PAID COMPLETE (Green)</option>
+                <option value="NOT_PAID">NOT PAID (Red)</option>
+                <option value="FRESHER">FRESHER (Gray)</option>
+              </select>
             </div>
           </Panel>
 
@@ -601,12 +614,13 @@ export default function PaymentsLedger() {
             <Loading />
           ) : (() => {
             const q = cardQuery.trim().toLowerCase();
-            const filteredCards = (cardsData.cards || []).filter((c) =>
-              !q ||
-              [c.student_name, c.student_id, c.student_phone, c.parent_name, c.course_title]
+            const filteredCards = (cardsData.cards || []).filter((c) => {
+              if (cardStatusFilter && (c.overall_fee_status || "") !== cardStatusFilter) return false;
+              if (!q) return true;
+              return [c.student_name, c.student_id, c.student_phone, c.parent_name, c.course_title]
                 .filter(Boolean)
-                .some((v) => String(v).toLowerCase().includes(q))
-            );
+                .some((v) => String(v).toLowerCase().includes(q));
+            });
             if (!filteredCards.length) {
               return <Panel className="p-6"><Empty text="No enrolled students found for this course filter." /></Panel>;
             }

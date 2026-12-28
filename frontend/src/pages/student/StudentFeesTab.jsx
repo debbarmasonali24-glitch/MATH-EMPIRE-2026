@@ -76,8 +76,8 @@ export default function StudentFeesTab() {
         const cardMonths = r.data?.fees_card?.months || [];
         const currentLabel = new Date().toLocaleString("en-IN", { month: "long", year: "numeric" });
         const curObj = cardMonths.find((m) => m.month_label.toLowerCase() === currentLabel.toLowerCase());
-        if (curObj && curObj.status === "PAID") {
-          const nextDue = cardMonths.find((m) => m.status === "DUE");
+        if (curObj && (curObj.status === "PAID" || curObj.before_admission)) {
+          const nextDue = cardMonths.find((m) => ["NOT_PAID", "FRESHER", "DUE"].includes(m.status));
           if (nextDue) setMonthLabel(nextDue.month_label);
         }
       })
@@ -234,6 +234,7 @@ export default function StudentFeesTab() {
         <CourseFeesCard
           card={data.fees_card}
           selectedMonth={monthLabel}
+          isStudentView
           onSelectMonth={qrUnlocked ? (m) => { setMonthLabel(m); toast.info(`Selected ${m} for payment below`); } : null}
         />
       )}
@@ -364,9 +365,13 @@ export default function StudentFeesTab() {
                 <label className="text-xs font-semibold text-slate-700">
                   Select Fee Month *
                   <select className={`${inp} mt-1`} value={monthLabel} onChange={(e) => setMonthLabel(e.target.value)}>
-                    {MONTH_OPTIONS.map((m) => (
-                      <option key={m} value={m}>{m}</option>
-                    ))}
+                    {(data.fees_card?.months?.length ? data.fees_card.months : MONTH_OPTIONS.map((m) => ({ month_label: m, status: "NOT_PAID" })))
+                      .filter((m) => !m.before_admission)
+                      .map((m) => (
+                        <option key={m.month_label} value={m.month_label}>
+                          {m.month_label} ({m.status === "PAID" ? "PAID COMPLETE" : m.status === "FRESHER" ? "FRESHER" : m.status === "PENDING" ? "WALLET" : "NOT PAID"})
+                        </option>
+                      ))}
                   </select>
                 </label>
                 <label className="text-xs font-semibold text-slate-700">
