@@ -1,6 +1,8 @@
 import hashlib
+import os
 from typing import Optional
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
@@ -708,56 +710,320 @@ async def testing_room_status(user=Depends(get_user)):
 
 # ---------------- Advance AI Math Tutor Bot ----------------
 class MathBotIn(BaseModel):
-    question: str = Field(min_length=1, max_length=2000)
+    question: str = Field(default="", max_length=2500)
+    attachment_url: Optional[str] = ""
+    attachment_type: Optional[str] = ""  # "image" | "video" | ""
+    attachment_name: Optional[str] = ""
 
 
 def _safe_eval_expr(expr: str):
-    """Safely evaluate simple arithmetic expressions like '25*4 + 12/3' or '(2+3)^2'."""
+    """Safely evaluate arithmetic & scientific math expressions."""
     import ast
+    import math
     import operator as op
+
     allowed_ops = {
         ast.Add: op.add,
         ast.Sub: op.sub,
         ast.Mult: op.mul,
         ast.Div: op.truediv,
+        ast.FloorDiv: op.floordiv,
         ast.Pow: op.pow,
         ast.USub: op.neg,
+        ast.UAdd: op.pos,
         ast.Mod: op.mod,
     }
+    allowed_funcs = {
+        "sqrt": math.sqrt,
+        "sin": lambda x: math.sin(math.radians(x)) if abs(x) > 6.3 else math.sin(x),
+        "cos": lambda x: math.cos(math.radians(x)) if abs(x) > 6.3 else math.cos(x),
+        "tan": lambda x: math.tan(math.radians(x)) if abs(x) > 6.3 else math.tan(x),
+        "log": math.log10,
+        "ln": math.log,
+        "abs": abs,
+        "round": round,
+        "factorial": lambda n: math.factorial(int(n)) if 0 <= int(n) <= 50 else (_ for _ in ()).throw(ValueError("n too large")),
+        "gcd": lambda a, b: math.gcd(int(a), int(b)),
+        "lcm": lambda a, b: math.lcm(int(a), int(b)),
+        "comb": lambda n, k: math.comb(int(n), int(k)),
+        "perm": lambda n, k: math.perm(int(n), int(k)),
+    }
+    allowed_consts = {"pi": math.pi, "e": math.e}
+
     def _eval(node):
         if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
             return node.value
+        if isinstance(node, ast.Name) and node.id.lower() in allowed_consts:
+            return allowed_consts[node.id.lower()]
         if isinstance(node, ast.BinOp) and type(node.op) in allowed_ops:
             left = _eval(node.left)
             right = _eval(node.right)
-            if isinstance(node.op, ast.Pow) and abs(right) > 20:
+            if isinstance(node.op, ast.Pow) and abs(right) > 30:
                 raise ValueError("Exponent too large")
             return allowed_ops[type(node.op)](left, right)
         if isinstance(node, ast.UnaryOp) and type(node.op) in allowed_ops:
             return allowed_ops[type(node.op)](_eval(node.operand))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            fn = allowed_funcs.get(node.func.id.lower())
+            if fn:
+                args = [_eval(a) for a in node.args]
+                return fn(*args)
         raise ValueError("Unsupported expression")
+
     tree = ast.parse(expr, mode="eval")
     return _eval(tree.body)
 
 
-def _solve_math_question(q: str) -> str:
+def _solve_linear_1var(raw: str) -> Optional[str]:
+    import re as _re
+    s = raw.lower().replace(" ", "").replace("−", "-")
+    if "=" not in s or "x^2" in s or "x²" in s or "y" in s:
+        return None
+    parts = s.split("=")
+    if len(parts) != 2 or "x" not in s:
+        return None
+
+    def _coeffs(side: str):
+        tokens = _re.findall(r"[+-]?[^+-]+", side)
+        ax, c = 0.0, 0.0
+        for tok in tokens:
+            if tok.endswith("x"):
+                coef_str = tok[:-1]
+                ax += 1.0 if coef_str in ("", "+") else -1.0 if coef_str == "-" else float(coef_str)
+            else:
+                c += float(tok)
+        return ax, c
+
+    try:
+        a1, c1 = _coeffs(parts[0])
+        a2, c2 = _coeffs(parts[1])
+        a = a1 - a2
+        b = c2 - c1
+        if a == 0:
+            return "This linear equation has no unique solution (x terms cancel out)."
+        x = b / a
+        x_fmt = int(x) if float(x).is_integer() else round(x, 4)
+        return (
+            "**Linear Equation Solver (Step by Step)**\n"
+            f"1. Equation: `{raw}`\n"
+            f"2. Collect `x` terms on left & constants on right: `{round(a, 4)}x = {round(b, 4)}`\n"
+            f"3. Divide both sides by `{round(a, 4)}`\n\n"
+            f"**Solution:** `x = {x_fmt}`"
+        )
+    except Exception:
+        return None
+
+
+def _solve_poly_calculus(raw: str) -> Optional[str]:
+    import re as _re
+    low = raw.lower().strip()
+    is_deriv = any(k in low for k in ("differentiate", "derivative of", "d/dx", "diff "))
+    is_integ = any(k in low for k in ("integrate", "integral of", "antiderivative"))
+    if not (is_deriv or is_integ):
+        return None
+    # Extract expression after trigger phrase
+    expr = _re.sub(r".*?(?:differentiate|derivative of|d/dx|diff|integrate|integral of|antiderivative)\s*", "", low)
+    expr = expr.replace("with respect to x", "").replace("dx", "").strip(" ()?")
+    s = expr.replace(" ", "").replace("−", "-")
+    if not s or "x" not in s:
+        return None
+    try:
+        tokens = _re.findall(r"[+-]?[^+-]+", s)
+        out_terms = []
+        for tok in tokens:
+            if "x" not in tok:
+                c = float(tok)
+                if is_deriv:
+                    continue
+                val = int(c) if c.is_integer() else c
+                out_terms.append((val, "x"))
+            else:
+                m = _re.fullmatch(r"([+-]?\d*\.?\d*)x(?:\^([+-]?\d+))?", tok)
+                if not m:
+                    return None
+                c_s, p_s = m.groups()
+                c = 1.0 if c_s in ("", "+") else -1.0 if c_s == "-" else float(c_s)
+                p = int(p_s) if p_s else 1
+                if is_deriv:
+                    nc = c * p
+                    np = p - 1
+                    if nc == 0:
+                        continue
+                    nc_str = int(nc) if float(nc).is_integer() else round(nc, 3)
+                    var_part = "" if np == 0 else ("x" if np == 1 else f"x^{np}")
+                    out_terms.append((nc_str, var_part))
+                else:
+                    np = p + 1
+                    if np == 0:
+                        c_str = "" if c == 1 else "-" if c == -1 else str(int(c) if c.is_integer() else c)
+                        out_terms.append((c_str, "ln|x|"))
+                    else:
+                        nc = c / np
+                        nc_str = int(nc) if float(nc).is_integer() else round(nc, 3)
+                        out_terms.append((nc_str, "x" if np == 1 else f"x^{np}"))
+        if not out_terms:
+            ans = "0"
+        else:
+            parts = []
+            for idx, (coef, var) in enumerate(out_terms):
+                coef_f = float(coef) if isinstance(coef, (int, float)) else None
+                sign = "+" if (coef_f is None or coef_f >= 0) else "-"
+                mag = str(abs(coef_f) if coef_f is not None else coef)
+                if mag.endswith(".0"):
+                    mag = mag[:-2]
+                if mag == "1" and var:
+                    mag = ""
+                term_str = f"{mag}{var}"
+                if idx == 0:
+                    parts.append(f"-{term_str}" if sign == "-" else term_str)
+                else:
+                    parts.append(f" {sign} {term_str}")
+            ans = "".join(parts) + (" + C" if is_integ else "")
+        title = "Symbolic Differentiation" if is_deriv else "Symbolic Integration"
+        return f"**{title} (Step by Step)**\n1. Function: `f(x) = {expr}`\n2. Applying power rule term by term...\n\n**Result:** `{ans}`"
+    except Exception:
+        return None
+
+
+async def _try_gemini_vision_or_text(question: str, attachment_url: str = "", attachment_type: str = "") -> Optional[str]:
+    api_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not api_key:
+        return None
+    try:
+        parts = []
+        prompt = (
+            "You are Math Empire's senior Mathematics Tutor (Classes 8-12, CBSE/ICSE/WBJEE/JEE Main & Advanced). "
+            "Solve the student's mathematics question clearly with numbered steps and the final boxed answer.\n\n"
+            f"Student question: {question or 'Please examine the attached math problem and solve it step by step.'}"
+        )
+        parts.append({"text": prompt})
+        if attachment_url and attachment_type == "image" and attachment_url.startswith("/api/files/"):
+            import base64
+            fid = attachment_url.rsplit("/", 1)[-1]
+            rec = await db.files.find_one({"id": fid, "is_deleted": False})
+            if rec and rec.get("gridfs_id"):
+                from bson import ObjectId
+                from motor.motor_asyncio import AsyncIOMotorGridFSBucket
+                bucket = AsyncIOMotorGridFSBucket(db, bucket_name="uploads")
+                stream = await bucket.open_download_stream(ObjectId(rec["gridfs_id"]))
+                raw_bytes = await stream.read()
+                if len(raw_bytes) <= 4 * 1024 * 1024:
+                    parts.append({
+                        "inline_data": {
+                            "mime_type": rec.get("content_type") or "image/jpeg",
+                            "data": base64.b64encode(raw_bytes).decode("ascii"),
+                        }
+                    })
+        async with httpx.AsyncClient(timeout=18) as cli:
+            r = await cli.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}",
+                json={"contents": [{"parts": parts}]},
+            )
+            if r.status_code == 200:
+                data = r.json()
+                txt = data.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text")
+                if txt:
+                    return txt
+    except Exception:
+        return None
+    return None
+
+
+async def _solve_math_question(q: str, attachment_url: str = "", attachment_type: str = "") -> str:
     import math
     import re as _re
+
+    # Try Gemini AI (supports reading attached photos!) if configured
+    ai_txt = await _try_gemini_vision_or_text(q, attachment_url, attachment_type)
+    if ai_txt:
+        return ai_txt
+
     raw = (q or "").strip()
     low = raw.lower()
 
-    # 1. Direct arithmetic expression check
-    expr_candidate = raw.replace("×", "*").replace("÷", "/").replace("^", "**").strip("= ?")
+    if not raw and attachment_url:
+        media_kind = "video" if attachment_type == "video" else "photo"
+        return (
+            f"I received your attached math **{media_kind}**! ✅\n\n"
+            "Type the key equation or topic from the image/video below (for example: `2x^2 - 5x + 2 = 0`, `lcm of 18, 24`, or `differentiate 3x^3 + 4x`) so I can calculate the exact step-by-step solution right away.\n\n"
+            "💡 *Tip:* Inside the **Student Portal → Messages**, your teachers can also check your uploaded math doubt directly."
+        )
+
+    # 0. Percentage queries: e.g., "25% of 480"
+    m_pct = _re.search(r"(\d+\.?\d*)\s*%\s*of\s*(\d+\.?\d*)", low)
+    if m_pct:
+        p, n = float(m_pct.group(1)), float(m_pct.group(2))
+        ans = round((p / 100.0) * n, 4)
+        if float(ans).is_integer():
+            ans = int(ans)
+        return f"**Percentage Calculation:**\n1. `{p}% of {n} = ({p}/100) × {n}`\n2. `= {ans}`\n\n**Answer:** `{ans}`"
+
+    # 1. Factorial, nCr, nPr
+    m_comb = _re.fullmatch(r"\s*(\d+)\s*([cpCP])\s*(\d+)\s*", raw)
+    if m_comb:
+        n_v, mode, r_v = int(m_comb.group(1)), m_comb.group(2).upper(), int(m_comb.group(3))
+        if r_v <= n_v <= 100:
+            val = math.comb(n_v, r_v) if mode == "C" else math.perm(n_v, r_v)
+            formula = "n! / [r!(n-r)!]" if mode == "C" else "n! / (n-r)!"
+            return f"**Combinatorics ({n_v}{mode}{r_v}):**\n1. Formula: `{formula}`\n2. Substituting `n = {n_v}, r = {r_v}`\n\n**Answer:** `{val}`"
+
+    # 2. HCF / GCD / LCM / Prime factors
+    nums = [int(x) for x in _re.findall(r"\b\d+\b", low)]
+    if any(k in low for k in ("hcf", "gcd")) and len(nums) >= 2:
+        g = math.gcd(*nums)
+        return f"**HCF / GCD of {', '.join(map(str, nums))}:**\n• Greatest Common Divisor = `{g}`"
+    if "lcm" in low and len(nums) >= 2:
+        l_val = math.lcm(*nums)
+        return f"**LCM of {', '.join(map(str, nums))}:**\n• Least Common Multiple = `{l_val}`"
+    if "prime factor" in low and len(nums) >= 1 and 2 <= nums[0] <= 10_000_000:
+        n_orig = n = nums[0]
+        factors = []
+        d = 2
+        while d * d <= n:
+            while n % d == 0:
+                factors.append(str(d))
+                n //= d
+            d += 1
+        if n > 1:
+            factors.append(str(n))
+        return f"**Prime Factorization of {n_orig}:**\n`{n_orig} = {' × '.join(factors)}`"
+
+    # 3. Direct arithmetic & scientific expression
+    expr_candidate = (
+        raw.replace("×", "*")
+        .replace("÷", "/")
+        .replace("^", "**")
+        .replace("!", "")
+        .strip("= ?")
+    )
     if _re.fullmatch(r"[\d\s+\-*/().]+", expr_candidate) and any(c.isdigit() for c in expr_candidate):
         try:
             ans = _safe_eval_expr(expr_candidate)
             if isinstance(ans, float) and ans.is_integer():
                 ans = int(ans)
-            return f"**Step-by-step Calculation:**\n1. Expression: `{raw}`\n2. Evaluating using BODMAS/PEMDAS rules...\n\n**Answer:** `{ans}`"
+            return f"**Step-by-step Calculation:**\n1. Expression: `{raw}`\n2. Evaluating cleanly with BODMAS/PEMDAS...\n\n**Answer:** `{ans}`"
+        except Exception:
+            pass
+    if any(fn in low for fn in ("sqrt(", "sin(", "cos(", "tan(", "log(", "ln(", "factorial(", "gcd(", "lcm(")):
+        try:
+            ans = _safe_eval_expr(low.replace("^", "**"))
+            if isinstance(ans, float):
+                ans = int(ans) if ans.is_integer() else round(ans, 6)
+            return f"**Scientific Math Evaluation:**\n1. Input: `{raw}`\n\n**Answer:** `{ans}`"
         except Exception:
             pass
 
-    # 2. Quadratic equation helper: ax^2 + bx + c = 0
+    # 4. Symbolic Polynomial Calculus (differentiation & integration)
+    calc_res = _solve_poly_calculus(raw)
+    if calc_res:
+        return calc_res
+
+    # 5. Linear Equation (1-variable)
+    lin_res = _solve_linear_1var(raw)
+    if lin_res:
+        return lin_res
+
+    # 6. Quadratic equation helper: ax^2 + bx + c = 0
     m = _re.search(r"([+-]?\s*\d*\.?\d*)\s*x\^?2\s*([+-]\s*\d*\.?\d*)\s*x\s*([+-]\s*\d*\.?\d*)\s*=\s*0", low.replace(" ", ""))
     if m:
         try:
@@ -777,7 +1043,7 @@ def _solve_math_question(q: str) -> str:
                 if D > 0:
                     r1 = (-b + math.sqrt(D)) / (2 * a)
                     r2 = (-b - math.sqrt(D)) / (2 * a)
-                    out.append(f"3. Since `D > 0`, two real & distinct roots exist:")
+                    out.append("3. Since `D > 0`, two real & distinct roots exist:")
                     out.append(f"**Roots:** `x₁ = {round(r1, 4)}`, `x₂ = {round(r2, 4)}`")
                 elif D == 0:
                     r = -b / (2 * a)
@@ -792,35 +1058,46 @@ def _solve_math_question(q: str) -> str:
         except Exception:
             pass
 
-    # 3. Topic-based formula & guidance knowledge base
+    # 7. Topic-based formula & guidance knowledge base
     topics = [
-        (["derivative", "differentiation", "d/dx"], "**Differentiation Quick Guide:**\n• `d/dx (xⁿ) = n·xⁿ⁻¹`\n• `d/dx (sin x) = cos x`, `d/dx (cos x) = -sin x`, `d/dx (tan x) = sec²x`\n• `d/dx (eˣ) = eˣ`, `d/dx (ln x) = 1/x`\n• **Product Rule:** `(uv)' = u'v + uv'`\n• **Quotient Rule:** `(u/v)' = (u'v - uv') / v²`\n• **Chain Rule:** `d/dx f(g(x)) = f'(g(x)) · g'(x)`\n\nSend a specific function and I'll guide you step by step!"),
-        (["integrat", "integral"], "**Integration Quick Guide:**\n• `∫ xⁿ dx = xⁿ⁺¹ / (n+1) + C` (n ≠ -1)\n• `∫ (1/x) dx = ln|x| + C`\n• `∫ eˣ dx = eˣ + C`\n• `∫ sin x dx = -cos x + C`, `∫ cos x dx = sin x + C`\n• **Integration by Parts (ILATE):** `∫ u dv = uv - ∫ v du`\n• **Definite Integral King's Rule:** `∫₀ᵃ f(x) dx = ∫₀ᵃ f(a - x) dx`"),
-        (["trig", "sin", "cos", "tan"], "**Trigonometry Identities:**\n• `sin²θ + cos²θ = 1`\n• `1 + tan²θ = sec²θ`, `1 + cot²θ = cosec²θ`\n• `sin(2θ) = 2 sinθ cosθ`\n• `cos(2θ) = cos²θ - sin²θ = 2cos²θ - 1 = 1 - 2sin²θ`\n• `sin(A±B) = sinA cosB ± cosA sinB`\n• `cos(A±B) = cosA cosB ∓ sinA sinB`"),
-        (["quadratic", "roots", "discriminant"], "**Quadratic Equations (`ax² + bx + c = 0`):**\n• Formula: `x = (-b ± √(b² - 4ac)) / 2a`\n• Sum of roots: `α + β = -b/a`\n• Product of roots: `αβ = c/a`\n• `D > 0`: Real & distinct · `D = 0`: Equal · `D < 0`: Complex\n\nTip: Type your equation like `x^2 - 5x + 6 = 0` and I will solve it directly!"),
-        (["matrix", "determinant"], "**Matrices & Determinants:**\n• 2×2 Determinant: `|a b; c d| = ad - bc`\n• Inverse: `A⁻¹ = adj(A) / |A|` (exists if `|A| ≠ 0`)\n• `(AB)ᵀ = BᵀAᵀ` and `(AB)⁻¹ = B⁻¹A⁻¹`\n• **Cramer's Rule:** `x = Dₓ/D, y = Dᵧ/D, z = D_z/D`"),
-        (["probab", "bayes"], "**Probability Key Formulas:**\n• `P(E) = Favourable / Total outcomes`\n• `P(A ∪ B) = P(A) + P(B) - P(A ∩ B)`\n• Conditional: `P(A|B) = P(A ∩ B) / P(B)`\n• **Bayes' Theorem:** `P(Eᵢ|A) = [P(Eᵢ)·P(A|Eᵢ)] / Σ P(Eⱼ)·P(A|Eⱼ)`"),
-        (["limit", "l'hopital"], "**Limits & Continuity:**\n• `lim (x→0) sin(x)/x = 1`\n• `lim (x→0) (eˣ - 1)/x = 1`\n• `lim (x→0) (1 + x)^(1/x) = e`\n• **L'Hôpital's Rule:** For `0/0` or `∞/∞`, differentiate numerator & denominator separately."),
-        (["ap", "gp", "series", "progression"], "**Sequences & Series:**\n• **AP:** `aₙ = a + (n-1)d`, `Sₙ = n/2 [2a + (n-1)d]`\n• **GP:** `aₙ = arⁿ⁻¹`, `Sₙ = a(rⁿ - 1)/(r - 1)`\n• **Infinite GP (|r|<1):** `S∞ = a / (1 - r)`\n• `Σn = n(n+1)/2`, `Σn² = n(n+1)(2n+1)/6`"),
-        (["circle", "line", "coordinate", "slope", "distance"], "**Coordinate Geometry:**\n• Distance: `√((x₂-x₁)² + (y₂-y₁)²)`\n• Midpoint: `((x₁+x₂)/2, (y₁+y₂)/2)`\n• Slope: `m = (y₂-y₁)/(x₂-x₁)`\n• Circle: `(x-h)² + (y-k)² = r²`"),
+        (["derivative", "differentiation", "d/dx"], "**Differentiation Quick Guide:**\n• `d/dx (xⁿ) = n·xⁿ⁻¹`\n• `d/dx (sin x) = cos x`, `d/dx (cos x) = -sin x`, `d/dx (tan x) = sec²x`\n• `d/dx (eˣ) = eˣ`, `d/dx (ln x) = 1/x`\n• **Product Rule:** `(uv)' = u'v + uv'`\n• **Quotient Rule:** `(u/v)' = (u'v - uv') / v²`\n\n💡 Try typing `differentiate 3x^3 - 5x^2 + 7x` to get the exact answer!"),
+        (["integrat", "integral"], "**Integration Quick Guide:**\n• `∫ xⁿ dx = xⁿ⁺¹ / (n+1) + C` (n ≠ -1)\n• `∫ (1/x) dx = ln|x| + C` · `∫ eˣ dx = eˣ + C`\n• `∫ sin x dx = -cos x + C`, `∫ cos x dx = sin x + C`\n• **Integration by Parts (ILATE):** `∫ u dv = uv - ∫ v du`\n\n💡 Try typing `integrate 6x^2 + 4x - 3` to solve directly!"),
+        (["trig", "sin", "cos", "tan"], "**Trigonometry Identities:**\n• `sin²θ + cos²θ = 1` · `1 + tan²θ = sec²θ` · `1 + cot²θ = cosec²θ`\n• `sin(2θ) = 2 sinθ cosθ`\n• `cos(2θ) = cos²θ - sin²θ = 2cos²θ - 1 = 1 - 2sin²θ`\n• `sin(A±B) = sinA cosB ± cosA sinB` · `cos(A±B) = cosA cosB ∓ sinA sinB`"),
+        (["quadratic", "roots", "discriminant"], "**Quadratic Equations (`ax² + bx + c = 0`):**\n• Formula: `x = (-b ± √(b² - 4ac)) / 2a`\n• Sum: `α + β = -b/a` · Product: `αβ = c/a`\n\n💡 Type your equation like `x^2 - 5x + 6 = 0` and I will solve it directly!"),
+        (["matrix", "determinant"], "**Matrices & Determinants:**\n• 2×2 Determinant: `|a b; c d| = ad - bc`\n• Inverse: `A⁻¹ = adj(A) / |A|` (`|A| ≠ 0`)\n• `(AB)ᵀ = BᵀAᵀ` and `(AB)⁻¹ = B⁻¹A⁻¹`\n• **Cramer's Rule:** `x = Dₓ/D, y = Dᵧ/D, z = D_z/D`"),
+        (["probab", "bayes"], "**Probability Key Formulas:**\n• `P(E) = Favourable / Total` · `P(A ∪ B) = P(A) + P(B) - P(A ∩ B)`\n• Conditional: `P(A|B) = P(A ∩ B) / P(B)`\n• **Bayes' Theorem:** `P(Eᵢ|A) = [P(Eᵢ)·P(A|Eᵢ)] / Σ P(Eⱼ)·P(A|Eⱼ)`"),
+        (["limit", "l'hopital"], "**Limits & Continuity:**\n• `lim (x→0) sin(x)/x = 1` · `lim (x→0) (eˣ - 1)/x = 1`\n• `lim (x→0) (1 + x)^(1/x) = e`\n• **L'Hôpital's Rule:** For `0/0` or `∞/∞`, differentiate numerator & denominator separately."),
+        (["ap", "gp", "series", "progression"], "**Sequences & Series:**\n• **AP:** `aₙ = a + (n-1)d`, `Sₙ = n/2 [2a + (n-1)d]`\n• **GP:** `aₙ = arⁿ⁻¹`, `Sₙ = a(rⁿ - 1)/(r - 1)`\n• **Infinite GP (|r|<1):** `S∞ = a / (1 - r)` · `Σn = n(n+1)/2`"),
+        (["circle", "line", "coordinate", "slope", "distance", "conic", "parabola", "ellipse"], "**Coordinate Geometry & Conics:**\n• Distance: `√((x₂-x₁)² + (y₂-y₁)²)` · Slope: `m = (y₂-y₁)/(x₂-x₁)`\n• Circle: `(x-h)² + (y-k)² = r²` · Parabola: `y² = 4ax` · Ellipse: `x²/a² + y²/b² = 1`"),
+        (["vector", "3d"], "**Vectors & 3D Geometry:**\n• Dot product: `a·b = |a||b|cosθ` · Cross product: `|a×b| = |a||b|sinθ`\n• Shortest distance between skew lines: `|(a₂ - a₁)·(b₁ × b₂)| / |b₁ × b₂|`"),
     ]
     for keys, reply in topics:
         if any(k in low for k in keys):
             return reply
 
+    attach_note = "\n\n📎 *Your attached photo/video has been included with this query.*" if attachment_url else ""
     return (
-        f"Great question! Here is a structured way to solve **\"{raw[:120]}\"**:\n\n"
-        "1. **Identify what is given** and write down all known values/equations.\n"
-        "2. **Choose the right concept/formula** (Algebra, Trigonometry, Calculus, Coordinate Geometry, or Probability).\n"
-        "3. **Simplify step by step** and double-check units/signs.\n\n"
-        "💡 *Tip:* Try asking me directly:\n"
-        "• An expression like `25*4 + 12/3`\n"
-        "• A quadratic like `x^2 - 5x + 6 = 0`\n"
-        "• A topic like **derivative formulas**, **integration**, **trigonometry**, **probability**, **matrices**, or **limits**."
+        f"Here is a structured guide for **\"{raw[:140]}\"**:\n\n"
+        "1. **List given equations/values** and identify the target unknown.\n"
+        "2. **Match the right theorem** (Algebra, Calculus, Trigonometry, Vectors/3D, Probability).\n"
+        "3. **Compute step-by-step** and verify boundary conditions.\n\n"
+        "💡 *Try exact inputs I solve instantly:*\n"
+        "• `differentiate 4x^3 - 5x^2 + 6x` or `integrate 6x^2 + 4x`\n"
+        "• `3x + 7 = 22` or `2x^2 - 5x + 2 = 0`\n"
+        "• `lcm of 12, 18, 24`, `hcf of 36, 48`, `prime factors of 360`\n"
+        "• `25% of 480`, `10C3`, `sqrt(625) + 15*4`"
+        f"{attach_note}"
     )
 
 
 @router.post("/ai/math-tutor")
 async def ai_math_tutor(body: MathBotIn, user=Depends(get_user)):
-    reply = _solve_math_question(body.question)
+    reply = await _solve_math_question(body.question, body.attachment_url or "", body.attachment_type or "")
+    return {"reply": reply, "asked_at": now()}
+
+
+@router.post("/ai/math-tutor-public")
+async def ai_math_tutor_public(body: MathBotIn):
+    """Public AI Math Bot available directly from the Math Empire Home page."""
+    reply = await _solve_math_question(body.question, body.attachment_url or "", body.attachment_type or "")
     return {"reply": reply, "asked_at": now()}

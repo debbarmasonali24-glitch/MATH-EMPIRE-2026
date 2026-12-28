@@ -182,6 +182,7 @@ export default function Dashboard() {
   const { user, can, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [menuQuery, setMenuQuery] = useState("");
   const sa = user.role === "super_admin";
   const groups = [
     ["Overview", [["", "Dashboard", LayoutDashboard, true]]],
@@ -209,62 +210,127 @@ export default function Dashboard() {
       ...["toppers", "achievements", "gallery", "books", "testimonials"].map((k) => [k, CONTENT[k].title, ICONS[k], can(CONTENT[k].perm)]),
       ["media", "Media Library", Image, can("manage_videos", "manage_gallery", "manage_courses", "manage_toppers", "manage_achievements")],
     ]],
-   ["System", [
-  ["testing-room", "Testing Room", FlaskConical, sa && !user._master_access],
-  ["admin-hub", "Admin QR & Contacts Hub", QrCode, sa],
-  ["app-control", "Download APKs & Control", Smartphone, sa],
-  ["logs", "Activity Logs", ScrollText, can("view_logs")],
-  ["backup", "Backup & Recovery", DatabaseBackup, sa],
-  ["account", "My Account", KeyRound, true],
-  ["maintenance", "Maintenance Mode", ShieldCheck, sa],
-]],
+    ["System", [
+      ["testing-room", "Testing Room", FlaskConical, sa && !user._master_access],
+      ["admin-hub", "Admin QR & Contacts Hub", QrCode, sa],
+      ["app-control", "Download APKs & Control", Smartphone, sa],
+      ["logs", "Activity Logs", ScrollText, can("view_logs")],
+      ["backup", "Backup & Recovery", DatabaseBackup, sa],
+      ["account", "My Account", KeyRound, true],
+      ["maintenance", "Maintenance Mode", ShieldCheck, sa],
+    ]],
   ];
-  const linkCls = ({ isActive }) => `flex items-center gap-3 px-3 py-2 rounded-sm text-sm transition-colors ${isActive ? "bg-[#D4AF37]/15 text-[#D4AF37]" : "text-[#C9CCD6] hover:bg-white/5"}`;
+  const q = menuQuery.trim().toLowerCase();
+  const visibleGroups = groups
+    .map(([g, items]) => [
+      g,
+      items.filter((i) => i[3] && (!q || i[1].toLowerCase().includes(q) || g.toLowerCase().includes(q))),
+    ])
+    .filter(([, items]) => items.length > 0);
+  const linkCls = ({ isActive }) =>
+    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] transition-all ${
+      isActive ? "active bg-[#0f9d8a] text-white font-semibold" : "text-slate-600 hover:bg-white hover:text-[#0f9d8a]"
+    }`;
   const side = (
-    <aside className="w-64 shrink-0 bg-[#1C2541] border-r border-[#2a3558] h-screen sticky top-0 flex flex-col">
-      <div className="p-5 border-b border-[#2a3558]">
-        <Link to="/" className="flex items-center gap-3"><FestivalLogo src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-10 h-10" />
-          <span><span className="block font-display text-lg tracking-widest text-[#FFFFF0]">MATH EMPIRE</span>
-            <span className="block text-[10px] uppercase tracking-[0.2em] text-[#D4AF37]" data-testid="panel-name">{PANEL_NAMES[user.role] || `${user.role_name} Panel`}</span></span></Link>
+    <aside className="w-64 shrink-0 bg-[#f4f7f9] border-r border-slate-200 h-screen sticky top-0 flex flex-col">
+      <div className="px-5 py-4 border-b border-slate-200/80">
+        <Link to="/" className="flex items-center gap-3">
+          <FestivalLogo src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-10 h-10" />
+          <span>
+            <span className="block font-display text-lg font-bold tracking-wide text-[#0f172a]">MATH EMPIRE</span>
+            <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-[#0f9d8a]" data-testid="panel-name">
+              {PANEL_NAMES[user.role] || `${user.role_name} Panel`}
+            </span>
+          </span>
+        </Link>
       </div>
-      <nav className="flex-1 overflow-y-auto dash-scroll p-3 space-y-5">
-        {groups.map(([g, items]) => items.some((i) => i[3]) && (
+      <div className="px-3.5 pt-3.5">
+        <Link
+          to="/dashboard/account"
+          onClick={() => setOpen(false)}
+          className="flex items-center gap-3 rounded-2xl bg-white border border-slate-200/90 p-2.5 shadow-2xs hover:border-[#0f9d8a]/50 transition-colors"
+        >
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#0f9d8a] to-[#0ea5e9] text-white flex items-center justify-center text-sm font-bold shrink-0">
+            {(user.name || "A").charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-[#0f172a] truncate">{user.name}</p>
+            <p className="text-[10px] font-medium text-slate-500 truncate">{user.role_name || user.role}</p>
+          </div>
+        </Link>
+      </div>
+      <nav className="flex-1 overflow-y-auto dash-scroll p-3 space-y-4">
+        {visibleGroups.map(([g, items]) => (
           <div key={g}>
-            <p className="px-3 mb-1 text-[10px] uppercase tracking-[0.2em] text-[#6b7491]">{g}</p>
-            {items.filter((i) => i[3]).map(([path, label, Icon]) => (
-              <NavLink key={path} to={`/dashboard${path ? `/${path}` : ""}`} end className={linkCls} onClick={() => setOpen(false)} data-testid={`side-${path || "overview"}`}><Icon size={16} /> {label}</NavLink>
+            <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">{g}</p>
+            {items.map(([path, label, Icon]) => (
+              <NavLink
+                key={path}
+                to={`/dashboard${path ? `/${path}` : ""}`}
+                end
+                className={linkCls}
+                onClick={() => setOpen(false)}
+                data-testid={`side-${path || "overview"}`}
+              >
+                <Icon size={16} /> {label}
+              </NavLink>
             ))}
           </div>
         ))}
       </nav>
-      <div className="p-4 border-t border-[#2a3558] text-sm">
-        <p className="text-[#FFFFF0] truncate">{user.name}</p>
-        <p className="text-xs text-[#9AA3B8] truncate">{user.email}</p>
-        <button onClick={logout} className="mt-3 flex items-center gap-2 text-[#9AA3B8] hover:text-red-300" data-testid="logout-btn"><LogOut size={14} /> Sign out</button>
+      <div className="p-3.5 border-t border-slate-200/80 text-sm">
+        <button
+          onClick={logout}
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors"
+          data-testid="logout-btn"
+        >
+          <LogOut size={14} /> Sign out
+        </button>
       </div>
     </aside>
   );
   return (
-    <div className="me-dashboard flex min-h-screen bg-[#f3f6fa] text-[#334155]">
+    <div className="me-dashboard flex min-h-screen bg-[#f3f6fa] text-[#1e293b]">
       <div className="hidden lg:block">{side}</div>
-      {open && <div className="fixed inset-0 z-50 lg:hidden flex"><div>{side}</div><div className="flex-1 bg-black/60" onClick={() => setOpen(false)} /></div>}
+      {open && <div className="fixed inset-0 z-50 lg:hidden flex"><div>{side}</div><div className="flex-1 bg-slate-900/40 backdrop-blur-xs" onClick={() => setOpen(false)} /></div>}
       <div className="flex-1 min-w-0">
-        <header className="h-16 border-b border-[#2a3558] flex items-center justify-between px-5 lg:px-8 bg-[#0B132B]/95 backdrop-blur sticky top-0 z-30">
-          <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu" data-testid="dash-menu-toggle"><Menu /></button>
-          <p className="hidden lg:block text-xs uppercase tracking-[0.25em] text-[#9AA3B8]">{PANEL_NAMES[user.role] || `${user.role_name} Panel`}</p>
-          <div className="flex items-center gap-3">
+        <header className="h-16 border-b border-[#e5ebf3] flex items-center justify-between gap-4 px-5 lg:px-8 bg-white sticky top-0 z-30">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <button
+              className="lg:hidden w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600"
+              onClick={() => setOpen(true)}
+              aria-label="Open menu"
+              data-testid="dash-menu-toggle"
+            >
+              <Menu size={18} />
+            </button>
+            <div className="relative w-full max-w-xs hidden sm:block">
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={menuQuery}
+                onChange={(e) => setMenuQuery(e.target.value)}
+                placeholder="Search dashboard tabs…"
+                aria-label="Search dashboard menu"
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-[#f8fafc] focus:bg-white focus:border-[#0f9d8a] outline-none"
+              />
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             {sa && !user._master_access && (
               <button
                 type="button"
                 onClick={() => setScannerOpen(true)}
-                className="text-xs px-3 py-2 rounded border border-teal-500/40 text-teal-300 hover:bg-teal-500/10 flex items-center gap-1.5 whitespace-nowrap"
+                className="text-xs px-3 py-2 rounded-xl border border-[#0f9d8a]/35 bg-[#f0fdf9] text-[#0f9d8a] font-semibold hover:bg-[#ccfbf1] flex items-center gap-1.5 whitespace-nowrap"
                 data-testid="admin-scanner-open"
               >
                 <QrCode size={14} /> Admin Scanner
               </button>
             )}
             <MasterAccessPanel user={user} />
-            <Link to="/" target="_blank" rel="noreferrer" className="text-xs text-[#9AA3B8] hover:text-[#D4AF37] flex items-center gap-1"><ExternalLink size={13} /> View website</Link>
+            <Link to="/" target="_blank" rel="noreferrer" className="text-xs font-medium text-slate-600 hover:text-[#0f9d8a] flex items-center gap-1 whitespace-nowrap">
+              <ExternalLink size={13} /> View website
+            </Link>
             <NotificationBell />
           </div>
         </header>

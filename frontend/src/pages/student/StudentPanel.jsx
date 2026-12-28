@@ -917,20 +917,106 @@ export default function StudentPanel() {
     ? TABS
     : TABS.filter(([k]) => ["profile", "ai-bot", "timetable", "fees", "face", "app", "password", "notifications"].includes(k));
   const lockedView = (
-    <Panel className="p-8 text-center space-y-3" data-testid="student-restricted-notice">
-      <ShieldAlert size={42} className="mx-auto text-amber-400" />
-      <p className="font-display text-2xl text-[#FFFFF0]">
+    <Panel className="p-8 text-center space-y-3 rounded-3xl" data-testid="student-restricted-notice">
+      <ShieldAlert size={42} className="mx-auto text-amber-500" />
+      <p className="font-display text-2xl font-bold text-[#0f172a]">
         {approval === "REJECTED" ? "Application Rejected" : "Your application is under review"}
       </p>
-      <p className="text-sm text-[#9AA3B8] max-w-md mx-auto">
+      <p className="text-sm text-slate-600 max-w-md mx-auto">
         {approval === "REJECTED"
           ? user.approval_remarks || "Your application was not approved. Please contact the institute."
           : "Your application is under review. Please wait for administrator approval to unlock study materials, videos, tests, and results."}
       </p>
     </Panel>
   );
+
+  const profileHero = (
+    <div className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm">
+      <div className="me-hero-violet bg-gradient-to-r from-[#7c6dfa] via-[#6d5ce8] to-[#8b7cff] px-6 pt-5 pb-12 text-white flex items-center justify-between gap-3">
+        <div>
+          <p className="text-xs uppercase tracking-[0.2em] text-white/80 font-semibold">Student Portal</p>
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-white mt-0.5">My profile</h2>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTab("notifications")}
+            className="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur flex items-center justify-center text-white relative"
+            aria-label="Notifications"
+          >
+            <Bell size={18} />
+            {(notes?.unread || 0) > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-emerald-400 text-[#0f172a] text-[10px] font-bold flex items-center justify-center">
+                {notes.unread}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("ai-bot")}
+            className="px-3.5 py-2 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur text-xs font-semibold text-white"
+          >
+            3D AI Bot
+          </button>
+        </div>
+      </div>
+      <div className="px-6 pb-6 -mt-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="flex items-end gap-4">
+          {user.photo_file_id ? (
+            <img
+              src={fileUrl(`/api/files/${user.photo_file_id}`)}
+              alt={user.name}
+              className="w-20 h-20 rounded-2xl object-cover border-4 border-white shadow-md bg-white"
+            />
+          ) : (
+            <div className="w-20 h-20 rounded-2xl border-4 border-white shadow-md bg-gradient-to-br from-[#ede9fe] to-[#d1fae5] flex items-center justify-center font-display text-2xl font-bold text-[#5b47e0]">
+              {(user.name || "S").charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div className="pb-1">
+            <h3 className="font-display text-xl sm:text-2xl font-bold text-[#0f172a] leading-tight">{user.name}</h3>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              {user.student_id || "ME-STU"} · {user.course_title || user.class_level || "Mathematics"} ·{" "}
+              <span className={isApproved ? "text-emerald-600 font-semibold" : "text-amber-600 font-semibold"}>
+                {approval}
+              </span>
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setTab("timetable")}
+            className="me-hero-pill rounded-full bg-[#f1f5f9] hover:bg-[#ede9fe] hover:text-[#5b47e0] px-4 py-2 text-xs font-semibold text-[#1e293b] transition-colors"
+          >
+            My Schedule
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab(isApproved ? "scorecards" : "fees")}
+            className="me-hero-pill rounded-full bg-[#f1f5f9] hover:bg-[#ede9fe] hover:text-[#5b47e0] px-4 py-2 text-xs font-semibold text-[#1e293b] transition-colors"
+          >
+            {isApproved ? "Scorecards" : "Fee Payment"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab(isApproved ? "materials" : "face")}
+            className="me-hero-pill rounded-full bg-[#bbf7d0] hover:bg-[#86efac] px-4 py-2 text-xs font-semibold text-[#065f46] transition-colors"
+          >
+            {isApproved ? "Study Notes" : "Face Lock"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   const views = {
-    profile: <Profile />,
+    profile: (
+      <div className="space-y-4">
+        {profileHero}
+        <Profile />
+      </div>
+    ),
     "ai-bot": <MathAiBot />,
     timetable: <StudentTimetableTab />,
     fees: <StudentFeesTab />,
@@ -946,18 +1032,91 @@ export default function StudentPanel() {
     app: <AppDownloadSection compact />,
     password: <Panel className="p-6"><PasswordForm /></Panel>,
   };
+
+  const dockKeys = isApproved
+    ? ["profile", "timetable", "materials", "ai-bot"]
+    : ["profile", "timetable", "ai-bot", "fees"];
+  const dockTabs = dockKeys
+    .map((key) => visibleTabs.find(([k]) => k === key))
+    .filter(Boolean);
+
   return (
-    <div className="me-student-portal min-h-screen flex bg-[#f5f7fb] text-[#1f2d3d]">
-      <aside className={`${open ? "fixed inset-y-0 left-0 z-50" : "hidden"} lg:static lg:block w-64 bg-[#1C2541] border-r border-[#2a3558]`}>
-        <div className="p-5 border-b border-[#2a3558] flex items-center gap-3"><img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-10 h-10" />
-          <span><span className="block font-display text-lg tracking-widest">MATH EMPIRE</span><span className="block text-[10px] uppercase tracking-[0.2em] text-[#D4AF37]" data-testid="panel-name">Student Panel</span></span></div>
-        <nav className="p-3 space-y-1">{visibleTabs.map(([k, l, Icon]) => (
-          <button key={k} onClick={() => { setTab(k); setOpen(false); }} className={`w-full flex items-center gap-3 px-3 py-2 rounded-sm text-sm ${tab === k ? "bg-[#D4AF37]/15 text-[#D4AF37]" : "hover:bg-white/5"}`} data-testid={`student-tab-${k}`}>
-            <Icon size={16} /> {l}{k === "notifications" && notes?.unread > 0 && <span className="ml-auto text-[10px] bg-[#D4AF37] text-[#0B132B] rounded-full px-1.5">{notes.unread}</span>}</button>))}
-          <button onClick={logout} className="w-full flex items-center gap-3 px-3 py-2 text-sm text-[#9AA3B8] hover:text-red-300" data-testid="logout-btn"><LogOut size={16} /> Sign out</button></nav>
+    <div className="me-student-portal min-h-screen flex bg-[#f6f7fb] text-[#0f172a]">
+      <aside className={`${open ? "fixed inset-y-0 left-0 z-50 flex flex-col" : "hidden"} lg:static lg:flex lg:flex-col w-64 bg-white border-r border-slate-200`}>
+        <div className="p-5 border-b border-slate-100 flex items-center gap-3">
+          <img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-10 h-10 rounded-xl object-contain" />
+          <span>
+            <span className="block font-display text-lg font-bold tracking-wide text-[#0f172a]">MATH EMPIRE</span>
+            <span className="inline-block text-[10px] font-bold uppercase tracking-[0.16em] text-[#6d5ce8]" data-testid="panel-name">
+              Student Panel
+            </span>
+          </span>
+        </div>
+        <nav className="p-3 space-y-1 flex-1 overflow-y-auto">
+          {visibleTabs.map(([k, l, Icon]) => (
+            <button
+              key={k}
+              onClick={() => { setTab(k); setOpen(false); }}
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm font-medium transition-all ${
+                tab === k
+                  ? "bg-[#7c6dfa] text-white shadow-md shadow-[#7c6dfa]/30"
+                  : "text-slate-600 hover:bg-[#f5f3ff] hover:text-[#5b47e0]"
+              }`}
+              data-testid={`student-tab-${k}`}
+            >
+              <Icon size={16} /> {l}
+              {k === "notifications" && notes?.unread > 0 && (
+                <span className={`ml-auto text-[10px] font-bold rounded-full px-1.5 py-0.5 ${tab === k ? "bg-white text-[#5b47e0]" : "bg-[#7c6dfa] text-white"}`}>
+                  {notes.unread}
+                </span>
+              )}
+            </button>
+          ))}
+          <button
+            onClick={logout}
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-2xl mt-2"
+            data-testid="logout-btn"
+          >
+            <LogOut size={16} /> Sign out
+          </button>
+        </nav>
       </aside>
-      <main className="flex-1 p-5 lg:p-8 min-w-0 space-y-4">
-        <button className="lg:hidden mb-2" onClick={() => setOpen(true)} aria-label="Open menu"><Menu /></button>
+      {open && <div className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs lg:hidden" onClick={() => setOpen(false)} />}
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0 space-y-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              className="lg:hidden w-10 h-10 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-slate-700 shadow-xs"
+              onClick={() => setOpen(true)}
+              aria-label="Open menu"
+            >
+              <Menu size={18} />
+            </button>
+            <PageTitle title={(TABS.find((t) => t[0] === tab) || TABS[0])[1]} sub={`${user.name} · ${user.student_id} · ${approval}`} />
+          </div>
+          <div className="hidden sm:flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTab("ai-bot")}
+              className="rounded-full bg-[#ede9fe] hover:bg-[#ddd6fe] text-[#5b47e0] px-3.5 py-1.5 text-xs font-semibold transition-colors"
+            >
+              3D AI Tutor
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("notifications")}
+              className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-600 relative hover:border-[#7c6dfa]"
+              aria-label="Notifications"
+            >
+              <Bell size={16} />
+              {(notes?.unread || 0) > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#7c6dfa] text-white text-[10px] font-bold flex items-center justify-center">
+                  {notes.unread}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
         {notifPerm === "default" && (
           <div className="bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
             <span>Enable compulsory <b>Camera</b> &amp; <b>Notification</b> permissions for Face Lock, fee reminders, and exam alerts.</span>
@@ -971,16 +1130,42 @@ export default function StudentPanel() {
             </div>
           </div>
         )}
-        <PageTitle title={(TABS.find((t) => t[0] === tab) || TABS[0])[1]} sub={`${user.name} · ${user.student_id} · ${approval}`} />
         {views[tab] || views.profile}
+        {dockTabs.length > 0 && (
+          <div className="lg:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 pointer-events-auto">
+            <nav
+              aria-label="Quick student navigation"
+              className="me-mobile-dock flex items-center gap-1.5 rounded-full bg-[#18181b] px-2.5 py-2 shadow-[0_18px_40px_rgba(15,23,42,0.32)] border border-white/10"
+            >
+              {dockTabs.map(([k, l, Icon]) => {
+                const active = tab === k;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setTab(k)}
+                    aria-label={l}
+                    title={l}
+                    className={`h-11 px-4 rounded-full flex items-center justify-center gap-2 text-xs font-semibold transition-all ${
+                      active ? "is-active bg-white text-[#18181b] shadow-sm" : "text-white/75 hover:text-white"
+                    }`}
+                  >
+                    <Icon size={18} />
+                    {active && <span className="max-w-[78px] truncate">{l.split(" ")[0]}</span>}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        )}
       </main>
       <WarningPopup />
       <LiveNotificationWatcher />
       {showFacePrompt && (
         <div className="fixed inset-0 z-[1000] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white text-[#0f172a] border border-slate-200 rounded-2xl p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-md bg-white text-[#0f172a] border border-slate-200 rounded-3xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-blue-100 text-[#1d4ed8] flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-[#ede9fe] text-[#6d5ce8] flex items-center justify-center shrink-0">
                 <ScanFace size={26} />
               </div>
               <div>
@@ -998,7 +1183,7 @@ export default function StudentPanel() {
                   sessionStorage.setItem("me_face_prompt_dismissed", "1");
                   setShowFacePrompt(false);
                 }}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-100"
+                className="px-4 py-2 rounded-2xl border border-slate-300 text-sm text-slate-700 hover:bg-slate-100"
               >
                 Maybe Later
               </button>
@@ -1011,7 +1196,7 @@ export default function StudentPanel() {
                   requestNotifications();
                   setTab("face");
                 }}
-                className="px-4 py-2 rounded-lg bg-[#1d4ed8] text-white text-sm font-semibold hover:bg-blue-700 inline-flex items-center gap-1.5"
+                className="px-4 py-2 rounded-2xl bg-[#7c6dfa] text-white text-sm font-semibold hover:bg-[#5b47e0] inline-flex items-center gap-1.5"
               >
                 <ScanFace size={16} /> Set Up Face Lock
               </button>

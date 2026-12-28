@@ -33,16 +33,19 @@ function Guard({ children, student }) {
 function MasterAccessStudentNotice() {
   const { user, exitMasterAccess } = useAuth();
   if (!user || !user._master_access || user.role !== "student") return null;
+  const fromScanner = sessionStorage.getItem("me_return_to_scanner") === "1";
 
   return (
-    <div className="sticky top-0 z-[200] flex flex-wrap items-center justify-center gap-3 border-b border-amber-500/40 bg-[#1C2541] px-4 py-3 text-amber-200 shadow-lg">
-      <span className="text-xs sm:text-sm">Master Access active · Temporary session</span>
+    <div className="sticky top-0 z-[200] flex flex-wrap items-center justify-center gap-3 border-b border-violet-200 bg-white/95 backdrop-blur px-4 py-2.5 text-slate-800 shadow-sm">
+      <span className="text-xs sm:text-sm font-medium">
+        {fromScanner ? "Scanner Session active · Temporary View" : "Master Access active · Temporary session"}
+      </span>
       <button
         type="button"
         onClick={exitMasterAccess}
-        className="rounded border border-amber-400/60 px-3 py-1.5 text-xs font-semibold hover:bg-amber-500/10"
+        className="rounded-full bg-[#7c6dfa] text-white px-4 py-1 text-xs font-semibold hover:bg-[#6959f5]"
       >
-        Exit Master Access
+        {fromScanner ? "← Return to Scanner" : "Exit Master Access"}
       </button>
     </div>
   );

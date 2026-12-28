@@ -66,6 +66,8 @@ export function AuthProvider({ children }) {
   };
 
   const exitMasterAccess = async () => {
+    const returnToScanner = sessionStorage.getItem("me_return_to_scanner") === "1";
+    sessionStorage.removeItem("me_return_to_scanner");
     const adminToken = localStorage.getItem(ADMIN_BACKUP_KEY);
     if (!adminToken) {
       localStorage.removeItem("me_token");
@@ -78,7 +80,7 @@ export function AuthProvider({ children }) {
     try {
       const { data } = await api.get("/auth/me");
       setUser(data);
-      window.location.hash = "#/dashboard";
+      window.location.hash = returnToScanner ? "#/admin-scanner-app" : "#/dashboard";
     } catch {
       localStorage.removeItem("me_token");
       setUser(false);

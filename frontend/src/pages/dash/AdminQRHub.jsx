@@ -3,6 +3,7 @@ import { QrCode, Phone, MessageCircle, Send, Fingerprint, Search, Bell, ShieldCh
 import { toast } from "sonner";
 import { api, errMsg, waLink } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
+import { verifyAdminBiometric } from "../../lib/biometric";
 import { PageTitle, Panel, Loading, inp, btn } from "../../components/dash/ui";
 import { NotificationList } from "./NotificationsPage";
 import FaceId3DOverlay from "../../components/FaceId3DOverlay";
@@ -57,29 +58,16 @@ export default function AdminQRHub() {
   const verifyFingerprint = async () => {
     setFpOverlay(true);
     setFpStatus("scanning");
-    try {
-      if (window.PublicKeyCredential && navigator.credentials) {
-        const challenge = new Uint8Array(32);
-        crypto.getRandomValues(challenge);
-        await navigator.credentials.create({
-          publicKey: {
-            challenge,
-            rp: { name: "Math Empire Admin QR Scanner" },
-            user: { id: new TextEncoder().encode(user.id), name: user.email, displayName: user.name },
-            pubKeyCredParams: [{ alg: -7, type: "public-key" }, { alg: -257, type: "public-key" }],
-            authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
-            timeout: 45000,
-          },
-        });
-      }
+    const res = await verifyAdminBiometric(user);
+    if (res.ok) {
       setFpStatus("success");
       setFpOk(true);
-      setTimeout(() => setFpOverlay(false), 900);
-      toast.success("Biometric / Fingerprint verified!");
-    } catch {
+      setTimeout(() => setFpOverlay(false), 750);
+      toast.success("Phone fingerprint verified! Tap Verify & Enter Account.");
+    } else {
       setFpOverlay(false);
-      toast.info("Device biometric skipped — Master Code will still be verified securely.");
-      setFpOk(true);
+      setFpOk(false);
+      toast.error(res.error || "Fingerprint verification failed. Use Master Code below.");
     }
   };
 
@@ -100,6 +88,7 @@ export default function AdminQRHub() {
       });
       localStorage.setItem("me_admin_token", localStorage.getItem("me_token") || "");
       localStorage.setItem("me_token", data.token);
+      sessionStorage.setItem("me_return_to_scanner", "1");
       await refresh();
       toast.success(`Entered ${data.user.name} (${data.user.role})`);
       window.location.hash = data.user.role === "student" ? "#/student?from=scanner" : "#/admin-scanner-app";

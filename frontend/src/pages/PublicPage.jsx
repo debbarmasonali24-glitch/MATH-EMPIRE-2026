@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useSite } from "../lib/site";
 import { PageRenderer } from "../components/site/Sections";
+import { HomeAiBotSection } from "../components/MathBot3DWidget";
 
 export function applySeo(seo = {}, fallback = {}) {
   document.title = seo.title || fallback.title || "Math Empire";
@@ -30,5 +31,10 @@ export default function PublicPage() {
       </div>
     );
   }
-  return <div data-testid={`page-${slug}`}><PageRenderer page={page} settings={site.settings} /></div>;
+  return (
+    <div data-testid={`page-${slug}`}>
+      <PageRenderer page={page} settings={site.settings} />
+      {slug === "home" && <HomeAiBotSection />}
+    </div>
+  );
 }

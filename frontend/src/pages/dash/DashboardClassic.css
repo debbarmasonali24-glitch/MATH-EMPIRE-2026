@@ -1,291 +1,180 @@
-/* =========================================================
-   Math Empire — Admin Dashboard 2.0 (Modern SaaS Light UI)
-   Clean cool-grey canvas, crisp white rounded cards, electric blue accents
-   ========================================================= */
+/* EduDash Modern Light Staff Dashboard Theme (Frost #f4f7f9 + Teal #0f9d8a + Bento Cards) */
 
 .me-dashboard {
-  --hms-primary: #2563eb;       /* crisp electric blue */
-  --hms-primary-hover: #1d4ed8;
-  --hms-primary-soft: #eff6ff;
-  --hms-accent: #10b981;        /* fresh emerald green */
-  --hms-bg: #f3f5f9;
-  --hms-surface: #ffffff;
-  --hms-surface-alt: #f8fafc;
-  --hms-border: #e5e9f0;
-  --hms-text: #0f172a;
-  --hms-muted: #64748b;
-  --hms-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 14px -6px rgba(15, 23, 42, 0.05);
-  --hms-shadow-md: 0 12px 28px -10px rgba(37, 99, 235, 0.14);
-  min-height: 100vh;
-  background: var(--hms-bg) !important;
-  color: var(--hms-text) !important;
-  font-family: "Plus Jakarta Sans", "IBM Plex Sans", system-ui, sans-serif;
+  background: #f3f6fa !important;
+  color: #1e293b !important;
+  font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
 }
 
-/* ---------- Minimal White Sidebar ---------- */
-.me-dashboard aside {
-  width: 256px;
-  min-width: 256px;
-  height: 100vh;
-  background: #ffffff !important;
-  border-right: 1px solid var(--hms-border) !important;
-  box-shadow: 2px 0 16px rgba(15, 23, 42, 0.03);
-}
-
-.me-dashboard aside > div:first-child {
-  background: #ffffff !important;
-  border-color: var(--hms-border) !important;
-  padding: 18px 16px;
-}
-
-.me-dashboard aside nav {
-  padding: 14px 12px;
-}
-
-.me-dashboard aside nav p {
-  color: #94a3b8 !important;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  margin: 0 12px 6px;
-  text-transform: uppercase;
-}
-
-.me-dashboard aside nav a {
-  color: #475569 !important;
-  background: transparent !important;
-  border: 1px solid transparent !important;
-  border-radius: 10px !important;
-  padding: 8.5px 12px !important;
-  margin: 2px 0;
-  font-size: 13px;
-  font-weight: 500;
-  transition: background 0.16s ease, color 0.16s ease;
-}
-
-.me-dashboard aside nav a:hover,
-.me-dashboard aside nav a:focus {
-  background: #f1f5f9 !important;
-  color: #0f172a !important;
-}
-
-.me-dashboard aside nav a[class*="bg-[#D4AF37]"],
-.me-dashboard aside nav a[aria-current="page"],
-.me-dashboard aside nav a[aria-current="page"]:hover {
-  background: #eff6ff !important;
-  color: #2563eb !important;
-  border-color: #dbeafe !important;
-  font-weight: 600;
-  box-shadow: none;
-}
-
-.me-dashboard aside > div:last-child {
-  background: #fafbfc !important;
-  border-color: var(--hms-border) !important;
-  padding: 14px 16px;
-}
-
-.me-dashboard aside > div:last-child p:first-child {
-  color: #0f172a !important;
-  font-weight: 600;
-}
-
-.me-dashboard aside > div:last-child p:nth-child(2) {
-  color: #64748b !important;
-}
-
-/* ---------- Clean Top Header Bar ---------- */
-.me-dashboard header {
-  min-height: 64px;
-  height: 64px;
-  background: rgba(255, 255, 255, 0.92) !important;
-  border-bottom: 1px solid var(--hms-border) !important;
-  box-shadow: none;
-  color: var(--hms-text) !important;
-  backdrop-filter: blur(12px);
-}
-
-.me-dashboard header p,
-.me-dashboard header a {
-  color: var(--hms-muted) !important;
-  font-weight: 500;
-}
-
-.me-dashboard header a:hover {
-  color: var(--hms-primary) !important;
-}
-
-/* ---------- Main Workspace ---------- */
-.me-dashboard main {
-  min-height: calc(100vh - 64px);
-  padding: 24px 28px !important;
-  background: var(--hms-bg);
-}
-
-.me-dashboard h1,
-.me-dashboard h2,
-.me-dashboard h3,
-.me-dashboard h4 {
-  color: #0f172a;
+.me-dashboard .font-display {
+  font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   letter-spacing: -0.02em;
 }
 
-.me-dashboard main [data-testid="page-title"] {
-  font-family: "Plus Jakarta Sans", "IBM Plex Sans", sans-serif;
-  font-weight: 700;
-  font-size: 1.65rem;
-  color: #0f172a;
+/* Sidebar */
+.me-dashboard aside {
+  background: #f4f7f9 !important;
+  border-right: 1px solid #e2e8f0 !important;
+  color: #334155 !important;
 }
 
-/* ---------- Rounded SaaS Cards & Panels ---------- */
+.me-dashboard aside nav a {
+  color: #475569;
+  font-weight: 500;
+  border-radius: 12px !important;
+  transition: all 0.16s ease;
+}
+
+.me-dashboard aside nav a:hover {
+  background: #ffffff !important;
+  color: #0f9d8a !important;
+  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.1);
+}
+
+.me-dashboard aside nav a.active,
+.me-dashboard aside nav a[aria-current="page"] {
+  background: #0f9d8a !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  box-shadow: 0 10px 20px -8px rgba(15, 157, 138, 0.55);
+}
+
+.me-dashboard aside nav a.active *,
+.me-dashboard aside nav a[aria-current="page"] * {
+  color: #ffffff !important;
+}
+
+/* Header */
+.me-dashboard header {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e5ebf3 !important;
+  color: #1e293b !important;
+}
+
+/* Elevated White Bento Panels & Modals */
+.me-dashboard .me-panel,
 .me-dashboard [class*="bg-[#1C2541]"],
-.me-dashboard [class*="bg-[#151D32]"],
-.me-dashboard [class*="bg-white"] {
-  background: var(--hms-surface) !important;
-  border-color: var(--hms-border) !important;
-  box-shadow: var(--hms-shadow-sm);
-  border-radius: 16px;
-}
-
-.me-dashboard main a[class*="bg-[#1C2541]"]:hover {
-  border-color: #bfdbfe !important;
-  box-shadow: var(--hms-shadow-md);
-  transform: translateY(-2px);
-  transition: all 0.2s ease;
-}
-
 .me-dashboard [class*="bg-[#0B132B]"] {
-  background: var(--hms-surface-alt) !important;
-  border-color: var(--hms-border) !important;
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+  border: 1px solid #e5ebf3 !important;
+  border-radius: 18px !important;
+  box-shadow: 0 10px 28px -20px rgba(15, 23, 42, 0.16) !important;
 }
 
-.me-dashboard [class*="border-[#2a3558]"],
-.me-dashboard [class*="border-[#39476d]"] {
-  border-color: var(--hms-border) !important;
-}
-
-/* ---------- Typography Colors ---------- */
-.me-dashboard [class*="text-[#FFFFF0]"],
-.me-dashboard [class*="text-white"] {
+/* Text color normalization so no dark-mode text appears washed out */
+.me-dashboard [class*="text-[#FFFFF0]"] {
   color: #0f172a !important;
 }
 
-.me-dashboard [class*="text-[#E8E6DA]"],
 .me-dashboard [class*="text-[#C9CCD6]"] {
   color: #334155 !important;
 }
 
-.me-dashboard [class*="text-[#9AA3B8]"],
-.me-dashboard [class*="text-[#6b7491]"] {
-  color: var(--hms-muted) !important;
+.me-dashboard [class*="text-[#9AA3B8]"] {
+  color: #64748b !important;
 }
 
 .me-dashboard [class*="text-[#D4AF37]"] {
-  color: var(--hms-primary) !important;
+  color: #0f9d8a !important;
 }
 
-/* ---------- Buttons ---------- */
-.me-dashboard [class*="bg-[#D4AF37]"],
-.me-dashboard button[class*="bg-[#2563eb]"] {
-  background-color: var(--hms-primary) !important;
-  color: #ffffff !important;
-  border-radius: 10px !important;
-  font-weight: 600;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.22);
+.me-dashboard [class*="border-[#2a3558]"] {
+  border-color: #e2e8f0 !important;
 }
 
-.me-dashboard button[class*="bg-[#D4AF37]"]:hover,
-.me-dashboard a[class*="bg-[#D4AF37]"]:hover,
-.me-dashboard button[class*="bg-[#2563eb]"]:hover {
-  background-color: var(--hms-primary-hover) !important;
-}
-
-/* Preserve white text on explicitly filled colored buttons */
-.me-dashboard button.bg-\[\#0f766e\],
-.me-dashboard button.bg-\[\#2563eb\],
-.me-dashboard button.bg-emerald-600,
-.me-dashboard button.bg-teal-600,
-.me-dashboard button.bg-amber-500,
-.me-dashboard button.bg-red-600,
-.me-dashboard a.bg-\[\#0f766e\] {
+/* Preserve white text inside intentional dark/teal/violet feature cards */
+.me-dashboard .me-edu-violet,
+.me-dashboard .me-edu-violet *,
+.me-dashboard .me-edu-teal,
+.me-dashboard .me-edu-teal *,
+.me-dashboard .me-edu-preserve-white,
+.me-dashboard .me-edu-preserve-white * {
   color: #ffffff !important;
 }
 
-/* ---------- Inputs & Selects ---------- */
-.me-dashboard input:not([type="checkbox"]):not([type="radio"]),
-.me-dashboard textarea,
-.me-dashboard select {
+.me-dashboard .me-edu-violet .me-edu-edit-btn {
+  background: rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+}
+
+/* Action Buttons */
+.me-dashboard .me-btn {
+  background: #0f9d8a !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 12px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 8px 18px -8px rgba(15, 157, 138, 0.5);
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.me-dashboard .me-btn:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.me-dashboard .me-btn-ghost {
   background: #ffffff !important;
-  color: #0f172a !important;
-  border: 1px solid #d7dee8 !important;
-  border-radius: 10px !important;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  color: #334155 !important;
+  border: 1px solid #d8e1ec !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
 }
 
-.me-dashboard input::placeholder,
-.me-dashboard textarea::placeholder {
-  color: #94a3b8 !important;
+.me-dashboard .me-btn-ghost:hover:not(:disabled) {
+  background: #f0fdf9 !important;
+  color: #0f9d8a !important;
+  border-color: #99f6e4 !important;
+}
+
+/* Inputs, Selects, Textareas */
+.me-dashboard input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.me-dashboard select,
+.me-dashboard textarea {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  border: 1px solid #dce4ef !important;
+  border-radius: 12px !important;
 }
 
 .me-dashboard input:focus,
-.me-dashboard textarea:focus,
-.me-dashboard select:focus {
-  border-color: var(--hms-primary) !important;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
-  outline: none;
+.me-dashboard select:focus,
+.me-dashboard textarea:focus {
+  background: #ffffff !important;
+  border-color: #0f9d8a !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(15, 157, 138, 0.14) !important;
 }
 
-/* ---------- Data Tables ---------- */
-.me-dashboard table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  background: var(--hms-surface);
-  border-radius: 14px;
-  overflow: hidden;
-}
-
-.me-dashboard th {
-  background: #f8fafc;
-  color: #64748b;
-  font-size: 11px;
-  font-weight: 700;
+/* Clean Tables */
+.me-dashboard table thead th {
+  background: #f8fafc !important;
+  color: #64748b !important;
+  font-weight: 700 !important;
+  font-size: 11px !important;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  border-bottom: 1px solid var(--hms-border);
+  border-bottom: 1px solid #e2e8f0 !important;
 }
 
-.me-dashboard th,
-.me-dashboard td {
-  border-bottom: 1px solid #f1f5f9;
-  padding: 12px 14px;
-  text-align: left;
+.me-dashboard table tbody tr {
+  border-bottom: 1px solid #f1f5f9 !important;
 }
 
-.me-dashboard tr:last-child td {
-  border-bottom: none;
+.me-dashboard table tbody tr:hover {
+  background: #f8fafc !important;
 }
 
-.me-dashboard tbody tr:hover td {
-  background: #f8fafc;
+/* Subtle Sidebar Scrollbar */
+.me-dashboard .dash-scroll::-webkit-scrollbar {
+  width: 5px;
 }
 
-/* ---------- Responsive ---------- */
-@media (max-width: 1023px) {
-  .me-dashboard main {
-    padding: 18px 14px !important;
-  }
-  .me-dashboard aside {
-    height: 100vh;
-    overflow-y: auto;
-  }
+.me-dashboard .dash-scroll::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-@media (max-width: 640px) {
-  .me-dashboard main {
-    padding: 14px 12px !important;
-  }
-  .me-dashboard table {
-    min-width: 640px;
-  }
+.me-dashboard .dash-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
 }

@@ -1,119 +1,164 @@
 import { useEffect, useState } from "react";
+import { Users, ClipboardList, Calendar, MessageSquare } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Users, ClipboardList, MessageSquare, Bell } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { PageTitle, Panel, Loading } from "../../components/dash/ui";
+import { PageTitle, Loading } from "../../components/dash/ui";
+import {
+  EduProfileCard,
+  EduStatTile,
+  EduAnalyticsDonut,
+  EduNoticeBoard,
+  EduUpcomingSchedule,
+  EduCalendarCard,
+  EduRecordsTable,
+  EduPendingFeed,
+} from "../../components/dash/EduDashBento";
 
 export default function TeacherOverview() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
 
   useEffect(() => {
+    let alive = true;
     Promise.all([
-      api.get("/stats"),
-      api.get("/tests"),
-      api.get("/messages"),
-      api.get("/notifications"),
-    ])
-      .then(([stats, tests, messages, notifications]) => {
-        setData({
-          stats: stats.data || {},
-          tests: tests.data || [],
-          messages: messages.data || [],
-          notifications: notifications.data || {},
-        });
-      })
-      .catch(() =>
-        setData({
-          stats: {},
-          tests: [],
-          messages: [],
-          notifications: {},
-        })
-      );
+      api.get("/stats").catch(() => ({ data: {} })),
+      api.get("/tests").catch(() => ({ data: [] })),
+      api.get("/messages/threads").catch(() => ({ data: [] })),
+      api.get("/notifications").catch(() => ({ data: { items: [] } })),
+      api.get("/timetable").catch(() => ({ data: [] })),
+      api.get("/users?role=student").catch(() => ({ data: [] })),
+    ]).then(([sRes, tRes, mRes, nRes, ttRes, stuRes]) => {
+      if (!alive) return;
+      const tests = Array.isArray(tRes.data) ? tRes.data : [];
+      const threads = Array.isArray(mRes.data) ? mRes.data : [];
+      setData({
+        stats: sRes.data || {},
+        tests,
+        threads,
+        notices: nRes.data?.items || [],
+        slots: Array.isArray(ttRes.data) ? ttRes.data : [],
+        students: Array.isArray(stuRes.data) ? stuRes.data : [],
+      });
+    });
+    return () => { alive = false; };
   }, []);
 
   if (!data) return <Loading />;
 
-  const cards = [
-    {
-      title: "Students",
-      value: data.stats.students ?? 0,
-      icon: Users,
-      link: "/dashboard/students",
-    },
-    {
-      title: "Online Tests",
-      value: data.tests.length,
-      icon: ClipboardList,
-      link: "/dashboard/tests",
-    },
-    {
-      title: "Messages",
-      value: data.messages.length,
-      icon: MessageSquare,
-      link: "/dashboard/messages",
-    },
-    {
-      title: "Notifications",
-      value: data.notifications.unread ?? 0,
-      icon: Bell,
-      link: "/dashboard/notifications",
-    },
-  ];
+  const { stats, tests, threads, notices, slots, students } = data;
+  const unreadNotices = notices.filter((n) => !n.read).length;
+  const testItems = tests.slice(0, 6).map((t) => ({
+    id: t.id,
+    title: t.title,
+    sub: t.exam_type || t.course_title || "Online Exam",
+    status: t.published ? "Approved" : "Pending Review",
+  }));
 
   return (
-    <div data-testid="teacher-overview">
+    <div className="space-y-6" data-testid="teacher-overview">
       <PageTitle
-        title={`Welcome, ${user.name}`}
-        sub="Teacher Dashboard · Math Empire"
+        title="Dashboard"
+        sub="Teacher → Manage classes, paper scanning, scorecards, tests, and student guidance efficiently."
       />
 
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-        {cards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <Link
-              key={card.title}
-              to={card.link}
-              className="bg-[#1C2541] border border-[#2a3558] hover:border-[#D4AF37] rounded-md p-5"
-            >
-              <Icon className="text-[#D4AF37]" size={24} />
-              <p className="text-xs text-[#9AA3B8] mt-4">{card.title}</p>
-              <p className="text-3xl font-bold text-white mt-2">
-                {card.value}
-              </p>
-            </Link>
-          );
-        })}
+      {/* Row 1: Teacher Profile Banner + 2x2 Pastel Tiles + Teaching Breakdown Donut */}
+      <div className="grid xl:grid-cols-12 gap-5">
+        <div className="xl:col-span-3">
+          <EduProfileCard
+            user={user}
+            subtitle="Faculty · Mathematics"
+            badgeText={user?.email}
+            ctaTo="/dashboard/account"
+          />
+        </div>
+
+        <div className="xl:col-span-5 grid grid-cols-2 gap-4">
+          <EduStatTile
+            label="My Students"
+            value={stats.students ?? students.length}
+            icon={Users}
+            tone="lavender"
+            to="/dashboard/students"
+          />
+          <EduStatTile
+            label="Tests Created"
+            value={tests.length}
+            icon={ClipboardList}
+            tone="mint"
+            to="/dashboard/tests"
+          />
+          <EduStatTile
+            label="Scheduled Classes"
+            value={slots.length}
+            icon={Calendar}
+            tone="sky"
+            to="/dashboard/timetable"
+          />
+          <EduStatTile
+            label="Active Chats"
+            value={threads.length}
+            icon={MessageSquare}
+            tone="peach"
+            to="/dashboard/messages"
+          />
+        </div>
+
+        <div className="xl:col-span-4">
+          <EduAnalyticsDonut
+            title="Teaching Activity"
+            subtitle="Academic overview"
+            segments={[
+              { label: "Students", value: stats.students ?? students.length, color: "#3b82f6" },
+              { label: "Classes", value: slots.length, color: "#10b981" },
+              { label: "Tests", value: tests.length, color: "#f97316" },
+              { label: "Unread Alerts", value: unreadNotices, color: "#7c3aed" },
+            ]}
+          />
+        </div>
       </div>
 
-      <Panel className="p-6 mt-6">
-        <h2 className="font-display text-2xl mb-4">Teacher Quick Actions</h2>
-
-        <div className="grid sm:grid-cols-2 gap-3">
-          <Link to="/dashboard/tests" className="p-4 bg-[#0B132B] rounded-md hover:text-[#D4AF37]">
-            <ClipboardList className="inline mr-2" size={18} />
-            Manage Online Tests
+      {/* Quick Teacher Shortcuts */}
+      <div className="flex flex-wrap gap-2.5">
+        {[
+          ["/dashboard/paper-scanner", "Scan Paper & Notes"],
+          ["/dashboard/tests", "Create Online Test"],
+          ["/dashboard/scorecards", "Publish Top-3 Scorecards"],
+          ["/dashboard/timetable", "Update Timetable"],
+          ["/dashboard/payments", "Verify Student Fees"],
+        ].map(([to, label]) => (
+          <Link
+            key={to}
+            to={to}
+            className="rounded-xl bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-[#0f9d8a] hover:text-[#0f9d8a] shadow-2xs transition-colors"
+          >
+            {label} →
           </Link>
+        ))}
+      </div>
 
-          <Link to="/dashboard/students" className="p-4 bg-[#0B132B] rounded-md hover:text-[#D4AF37]">
-            <Users className="inline mr-2" size={18} />
-            View Students
-          </Link>
-
-          <Link to="/dashboard/messages" className="p-4 bg-[#0B132B] rounded-md hover:text-[#D4AF37]">
-            <MessageSquare className="inline mr-2" size={18} />
-            Student Messages
-          </Link>
-
-          <Link to="/dashboard/notifications" className="p-4 bg-[#0B132B] rounded-md hover:text-[#D4AF37]">
-            <Bell className="inline mr-2" size={18} />
-            Notifications
-          </Link>
+      {/* Row 2: Notice Board + Upcoming Schedule + Calendar */}
+      <div className="grid lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-4">
+          <EduNoticeBoard items={notices} to="/dashboard/notifications" />
         </div>
-      </Panel>
+        <div className="lg:col-span-4">
+          <EduUpcomingSchedule slots={slots} to="/dashboard/timetable" />
+        </div>
+        <div className="lg:col-span-4">
+          <EduCalendarCard />
+        </div>
+      </div>
+
+      {/* Row 3: Students Table + Tests Status */}
+      <div className="grid lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-8">
+          <EduRecordsTable title="Batch Students" rows={students} to="/dashboard/students" />
+        </div>
+        <div className="lg:col-span-4">
+          <EduPendingFeed title="Recent Tests Status" items={testItems} to="/dashboard/tests" />
+        </div>
+      </div>
     </div>
   );
 }

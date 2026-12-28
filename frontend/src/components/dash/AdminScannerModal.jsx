@@ -4,6 +4,7 @@ import { QrCode, Fingerprint, X, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
+import { verifyAdminBiometric } from "../../lib/biometric";
 
 /**
  * Strictly Super Admin (Advanced Admin) ONLY QR Scanner + Fingerprint Verification tool.
@@ -19,32 +20,13 @@ export default function AdminScannerModal({ open, onClose }) {
   if (!open || !user || user.role !== "super_admin" || user._master_access) return null;
 
   const verifyFingerprint = async () => {
-    try {
-      if (window.PublicKeyCredential && navigator.credentials) {
-        const challenge = new Uint8Array(32);
-        crypto.getRandomValues(challenge);
-        await navigator.credentials.create({
-          publicKey: {
-            challenge,
-            rp: { name: "Math Empire Admin Scanner" },
-            user: {
-              id: new TextEncoder().encode(user.id),
-              name: user.email,
-              displayName: user.name,
-            },
-            pubKeyCredParams: [{ alg: -7, type: "public-key" }, { alg: -257, type: "public-key" }],
-            authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
-            timeout: 45000,
-          },
-        });
-        setFingerprintOk(true);
-        toast.success("Fingerprint / biometric verified!");
-        return;
-      }
-      toast.info("Device fingerprint sensor not available here — Master Code will be verified by server.");
+    const res = await verifyAdminBiometric(user);
+    if (res.ok) {
       setFingerprintOk(true);
-    } catch {
-      toast.info("Biometric skipped/cancelled — enter your Master Code below.");
+      toast.success("Phone fingerprint verified! Tap Scan & Enter Account.");
+    } else {
+      setFingerprintOk(false);
+      toast.error(res.error || "Fingerprint verification cancelled or failed.");
     }
   };
 

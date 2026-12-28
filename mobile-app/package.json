@@ -11,7 +11,8 @@
   "dependencies": {
     "@capacitor/android": "^6.1.2",
     "@capacitor/core": "^6.1.2",
-    "@capacitor/splash-screen": "^6.0.2"
+    "@capacitor/splash-screen": "^6.0.2",
+    "@capgo/capacitor-native-biometric": "^6.0.4"
   },
   "devDependencies": {
     "@capacitor/cli": "^6.1.2"

@@ -6,6 +6,7 @@ import { useAuth } from "../../lib/auth";
 import { fileUrl, waLink } from "../../lib/api";
 import LogoLoader from "../LogoLoader";
 import FestivalLogo from "../FestivalLogo";
+import MathBot3DWidget from "../MathBot3DWidget";
 import "./PublicSiteClassic.css";
 
 function useScrollToApp(onDone) {
@@ -167,6 +168,7 @@ export default function PublicLayout() {
       <a href={waLink(s.contact?.whatsapp || "919612160236", "Hello! I am interested in your services.")} target="_blank" rel="noreferrer"
         className="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-xl hover:scale-105 transition-transform"
         aria-label="Chat on WhatsApp" data-testid="whatsapp-float-btn"><MessageCircle /></a>
+      <MathBot3DWidget isPublic />
     </div>
   );
 }

@@ -1,16 +1,18 @@
 import { useState } from "react";
-import { QrCode, LogOut } from "lucide-react";
-import { Link } from "react-router-dom";
+import { QrCode, LogOut, ArrowLeft, User, Bell, MessageSquare } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { fileUrl } from "../lib/api";
 import AdminQRHub from "./dash/AdminQRHub";
+import StudentPanel from "./student/StudentPanel";
+import TeacherOverview from "./dash/TeacherOverview";
 
 /**
  * Standalone mobile-first Admin Scanner App (no full Dashboard sidebar/header).
  * Opens directly from MathEmpire-Admin-Scanner.apk (#/admin-scanner-app).
+ * Pressing Back or Return ALWAYS returns to the Scanning Page, never main Dashboard.
  */
 export default function AdminScannerApp() {
-  const { user, logout, login } = useAuth();
+  const { user, logout, login, exitMasterAccess } = useAuth();
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
@@ -31,8 +33,8 @@ export default function AdminScannerApp() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-[#f3f5f9] flex items-center justify-center p-4">
-        <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-6 shadow-lg space-y-4">
+      <div className="min-h-screen bg-[#f4f5fb] flex items-center justify-center p-4">
+        <div className="w-full max-w-sm bg-white border border-slate-200 rounded-3xl p-6 shadow-lg space-y-4">
           <div className="text-center space-y-2">
             <img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-16 h-16 mx-auto rounded-full" />
             <h1 className="font-display text-2xl font-bold text-slate-900">ME Admin Scanner</h1>
@@ -59,7 +61,7 @@ export default function AdminScannerApp() {
             <button
               type="submit"
               disabled={busy}
-              className="w-full py-2.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-sm font-semibold"
+              className="w-full py-2.5 rounded-xl bg-[#0f9d8a] hover:bg-[#0c8575] text-white text-sm font-semibold"
             >
               {busy ? "Signing in…" : "Open Admin Scanner"}
             </button>
@@ -69,13 +71,68 @@ export default function AdminScannerApp() {
     );
   }
 
+  // If Admin just scanned into a Student or Staff account, stay inside the Scanner App frame
+  // and provide an explicit Return to Scanner button (never jumps to main Dashboard).
+  if (user._master_access) {
+    return (
+      <div className="min-h-screen bg-[#f4f5fb] text-slate-900">
+        <header className="sticky top-0 z-50 h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-3 shadow-sm">
+          <button
+            type="button"
+            onClick={exitMasterAccess}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#7c6dfa] text-white text-xs font-semibold hover:bg-[#6a5af5]"
+          >
+            <ArrowLeft size={14} /> Return to Scanner
+          </button>
+          <span className="text-xs font-semibold text-slate-600 truncate">
+            Viewing: {user.name} ({user.role_name || user.role})
+          </span>
+        </header>
+        {user.role === "student" ? (
+          <StudentPanel />
+        ) : (
+          <main className="p-4 max-w-4xl mx-auto space-y-4">
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center font-bold text-lg">
+                  <User size={22} />
+                </div>
+                <div>
+                  <h2 className="font-bold text-lg text-slate-900">{user.name}</h2>
+                  <p className="text-xs text-slate-500">{user.role_name || user.role} · {user.email || user.phone || "Staff"}</p>
+                </div>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
+                <p><b>Support Alias:</b> {user.support_alias || "—"}</p>
+                <p><b>Phone:</b> {user.phone || "—"}</p>
+                <p><b>Status:</b> {user.active === false ? "Disabled" : "Active"}</p>
+                <p><b>Permissions:</b> {(user.permissions || []).length} assigned</p>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <span className="inline-flex items-center gap-1 text-xs px-3 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                  <Bell size={12} /> Notifications synced
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                  <MessageSquare size={12} /> Messaging active
+                </span>
+              </div>
+            </div>
+            <div className="me-dashboard">
+              <TeacherOverview />
+            </div>
+          </main>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#f3f5f9] text-slate-900">
+    <div className="min-h-screen bg-[#f4f5fb] text-slate-900">
       <header className="sticky top-0 z-40 h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-3 shadow-sm">
         <div className="flex items-center gap-2.5 min-w-0">
           <img src={fileUrl("/brand/logo.png")} alt="Math Empire" className="w-8 h-8 rounded-full" />
           <span className="font-bold text-sm truncate flex items-center gap-1.5">
-            <QrCode size={15} className="text-[#2563eb]" /> ME Admin Scanner
+            <QrCode size={15} className="text-[#0f9d8a]" /> ME Admin Scanner
           </span>
         </div>
         <div className="flex items-center gap-2">
