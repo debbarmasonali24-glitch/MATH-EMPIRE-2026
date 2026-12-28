@@ -64,9 +64,15 @@ function Detail({ app, onDone, onClose }) {
       <div className="flex flex-wrap gap-2 pt-3 border-t border-[#2a3558]">
         <a className={btnGhost} href={waLink(app.phone, `Hello ${app.full_name}, this is Math Empire regarding your application ${app.application_id}.`)} target="_blank" rel="noreferrer"><MessageCircle size={13} /> WhatsApp applicant</a>
         {app.status === "Pending Review" && can("approve_admissions") && <>
-          <button className={btn} disabled={busy} onClick={() => decide("approved")} data-testid="approve-application-btn"><Check size={14} /> Approve & create login</button>
-          <button className="inline-flex items-center gap-2 px-4 py-2 rounded-sm text-sm bg-red-600 text-white disabled:opacity-50" disabled={busy} onClick={() => decide("rejected")} data-testid="reject-application-btn"><X size={14} /> Reject</button>
+          <button className={btn} disabled={busy} onClick={() => decide("approved")} data-testid="approve-application-btn"><Check size={14} /> Approve &amp; create login</button>
+          <button className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50" disabled={busy} onClick={() => decide("completed")} data-testid="complete-application-btn"><Check size={14} /> Completed</button>
+          <button className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-700 text-white disabled:opacity-50" disabled={busy} onClick={() => decide("rejected")} data-testid="reject-application-btn"><X size={14} /> Reject</button>
         </>}
+        {app.status === "Approved" && can("approve_admissions") && (
+          <button className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-50" disabled={busy} onClick={() => decide("completed")} data-testid="complete-application-btn">
+            <Check size={14} /> Mark Completed
+          </button>
+        )}
         <button className={btnGhost} onClick={onClose}>Close</button>
       </div>
     </div>
@@ -93,7 +99,7 @@ export default function Applications() {
         <div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-[#9AA3B8]" />
           <input className={`${inp} pl-8 w-56`} placeholder="Search name, ID, phone…" value={q} onChange={(e) => setQ(e.target.value)} data-testid="applications-search" /></div>
         <select className={`${inp} w-44`} value={status} onChange={(e) => setStatus(e.target.value)} data-testid="applications-status-filter">
-          <option value="">All statuses</option><option>Pending Review</option><option>Approved</option><option>Rejected</option></select>
+          <option value="">All statuses</option><option>Pending Review</option><option>Approved</option><option>Completed</option><option>Rejected</option></select>
       </PageTitle>
       <Panel className="overflow-x-auto dash-scroll">
         {items === null ? <Loading /> : items.length === 0 ? <Empty text="No applications found." /> : (

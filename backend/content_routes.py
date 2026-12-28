@@ -342,11 +342,19 @@ async def staff_stats(user=Depends(staff_only)):
             "deleted": {"$ne": True},
             "approval_status": "PENDING"
         }),
+        "students_completed": await db.users.count_documents({
+            "role": "student",
+            "deleted": {"$ne": True},
+            "approval_status": "COMPLETED"
+        }),
         "applications_pending": await db.applications.count_documents(
             {"status": "Pending Review"}
         ),
         "applications_approved": await db.applications.count_documents(
             {"status": "Approved"}
+        ),
+        "applications_completed": await db.applications.count_documents(
+            {"status": "Completed"}
         ),
         "applications_rejected": await db.applications.count_documents(
             {"status": "Rejected"}
@@ -479,14 +487,31 @@ async def decide(aid: str, body: DecisionIn, user=Depends(need("approve_admissio
     app = await db.applications.find_one({"id": aid}, {"_id": 0})
     if not app:
         raise HTTPException(404, "Application not found")
-    if app["status"] != "Pending Review":
+    if body.decision not in ("approved", "rejected", "completed"):
+        raise HTTPException(400, "Decision must be approved, rejected, or completed")
+    if app["status"] != "Pending Review" and body.decision != "completed":
         raise HTTPException(400, f"Application already {app['status'].lower()}")
-    if body.decision not in ("approved", "rejected"):
-        raise HTTPException(400, "Decision must be approved or rejected")
-    status = "Approved" if body.decision == "approved" else "Rejected"
+    status = "Approved" if body.decision == "approved" else ("Completed" if body.decision == "completed" else "Rejected")
     result = {"status": status}
     upd = {"status": status, "remarks": body.remarks or "", "decided_by": user["name"], "decided_at": now()}
-    if status == "Approved":
+    if status == "Completed":
+        if app.get("student_user_id"):
+            await db.users.update_one(
+                {"id": app["student_user_id"], "deleted": {"$ne": True}},
+                {"$set": {
+                    "approval_status": "COMPLETED",
+                    "approval_remarks": body.remarks or app.get("remarks", ""),
+                    "active": True,
+                }}
+            )
+            await notify(
+                [app["student_user_id"]],
+                "application_completed",
+                "Course Marked Completed",
+                body.remarks or f"Congratulations! Your status for {app.get('course_title', 'your course')} is now COMPLETED.",
+                "/student",
+            )
+    elif status == "Approved":
         existing_student = None
         if app.get("student_user_id"):
             existing_student = await db.users.find_one({"id": app["student_user_id"], "deleted": {"$ne": True}})

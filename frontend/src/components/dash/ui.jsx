@@ -111,8 +111,29 @@ export function FileInput({ value, onChange, accept = "image/*", isPrivate = fal
 }
 
 export function Badge({ children, tone = "gold" }) {
-  const tones = { gold: "bg-[#2563eb]/15 text-[#2563eb]", green: "bg-emerald-500/15 text-emerald-300", red: "bg-red-500/15 text-red-300", gray: "bg-white/5 text-[#64748b]", blue: "bg-sky-500/15 text-sky-300" };
-  return <span className={`inline-block text-[11px] px-2 py-0.5 rounded-sm ${tones[tone]}`}>{children}</span>;
+  const tones = {
+    gold: "bg-amber-100 text-amber-900 border border-amber-200 font-semibold",
+    green: "bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold",
+    red: "bg-red-100 text-red-800 border border-red-200 font-semibold",
+    gray: "bg-slate-100 text-slate-700 border border-slate-200 font-semibold",
+    blue: "bg-blue-100 text-blue-800 border border-blue-200 font-semibold",
+  };
+  return <span className={`inline-block text-[11px] px-2.5 py-0.5 rounded-full ${tones[tone] || tones.gray}`}>{children}</span>;
 }
 
-export const statusTone = (s) => ({ "Pending Review": "gold", Approved: "green", Rejected: "red", cancelled: "red", graded: "green", pending_review: "gold", in_progress: "blue", restored: "blue", submitted: "green" }[s] || "gray");
+export const statusTone = (s) => ({
+  "Pending Review": "gold",
+  PENDING: "gold",
+  Approved: "green",
+  APPROVED: "green",
+  Completed: "blue",
+  COMPLETED: "blue",
+  Rejected: "red",
+  REJECTED: "red",
+  cancelled: "red",
+  graded: "green",
+  pending_review: "gold",
+  in_progress: "blue",
+  restored: "blue",
+  submitted: "green",
+}[s] || "gray");

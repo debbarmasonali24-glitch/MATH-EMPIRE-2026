@@ -19,7 +19,17 @@ export default function CourseFeesCard({
   const months = card.months || [];
   const monthlyFee = Number(card.fee_schedule?.monthly_fee || 0);
   const admissionFee = Number(card.fee_schedule?.admission_fee || 0);
-  const approved = (card.approval_status || "PENDING").toUpperCase() === "APPROVED";
+  const stUpper = (card.approval_status || "PENDING").toUpperCase();
+  const statusPill =
+    stUpper === "COMPLETED"
+      ? "bg-blue-100 text-blue-800 border border-blue-200"
+      : stUpper === "APPROVED"
+      ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+      : stUpper === "REJECTED"
+      ? "bg-red-100 text-red-800 border border-red-200"
+      : "bg-amber-100 text-amber-900 border border-amber-300";
+
+  const feeCompleted = (card.months_paid || 0) >= 12 || stUpper === "COMPLETED";
 
   const printCard = () => {
     window.print();
@@ -88,15 +98,14 @@ export default function CourseFeesCard({
               <h4 className="font-display text-base sm:text-lg font-bold text-[#0f172a] truncate">
                 {card.student_name || "Student"}
               </h4>
-              <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                  approved
-                    ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                    : "bg-amber-100 text-amber-900 border border-amber-300"
-                }`}
-              >
-                {approved ? "APPROVED" : card.approval_status || "PENDING"}
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${statusPill}`}>
+                {stUpper}
               </span>
+              {feeCompleted && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 border border-teal-200">
+                  FEE CARD COMPLETED
+                </span>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 mt-1">
               <span className="font-mono-me font-semibold text-[#5b47e0]">

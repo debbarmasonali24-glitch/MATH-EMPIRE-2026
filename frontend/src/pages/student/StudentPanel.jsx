@@ -76,6 +76,19 @@ function Profile({ reloadKey = 0 }) {
           </p>
         </div>
       )}
+      {approval === "COMPLETED" && (
+        <div
+          className="p-5 rounded-2xl border-2 border-blue-300 bg-blue-50 text-blue-950 shadow-2xs"
+          data-testid="student-completed-banner"
+        >
+          <p className="font-bold text-base text-blue-950">
+            Course Completed — Alumni Access Active
+          </p>
+          <p className="text-xs font-medium text-blue-900 mt-1">
+            {remarks || "Congratulations on completing your course! You can access your Course Fees Card, Results, Scorecards, and AI Math Bot anytime."}
+          </p>
+        </div>
+      )}
       {approval === "REJECTED" && (
         <div
           className="p-5 rounded-2xl border-2 border-red-400 bg-red-50 text-red-950 shadow-2xs"
@@ -843,7 +856,7 @@ function LiveNotificationWatcher() {
 export default function StudentPanel() {
   const { user, logout, setUser, refresh } = useAuth();
   const approval = (user.approval_status || "APPROVED").toUpperCase();
-  const isApproved = approval === "APPROVED";
+  const isApproved = ["APPROVED", "COMPLETED"].includes(approval);
   const [tab, setTab] = useState("profile");
   const [open, setOpen] = useState(false);
   const [showFacePrompt, setShowFacePrompt] = useState(false);
@@ -971,9 +984,9 @@ export default function StudentPanel() {
 
   const profileHero = (
     <div className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm" data-testid="student-photo-card">
-      <div className="me-hero-violet bg-gradient-to-r from-[#7c6dfa] via-[#6d5ce8] to-[#8b7cff] px-6 pt-5 pb-14 text-white flex items-center justify-between gap-3">
+      <div className="me-hero-violet bg-gradient-to-r from-[#7c6dfa] via-[#6d5ce8] to-[#8b7cff] px-6 pt-5 pb-6 text-white flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-white/85 font-semibold">Student Portal</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-white/90 font-semibold">Student Portal</p>
           <h2 className="font-display text-xl sm:text-2xl font-bold text-white mt-0.5">My profile</h2>
         </div>
         <div className="flex items-center gap-2">
@@ -1000,20 +1013,20 @@ export default function StudentPanel() {
         </div>
       </div>
 
-      {/* Unified Modern Screen-3 Profile Photo + Details + Quick Actions */}
-      <div className="px-5 sm:px-6 pb-6 -mt-10 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="flex items-end gap-4">
+      {/* Unified Clean White Profile Section (Zero overlap with purple banner) */}
+      <div className="bg-white rounded-t-3xl -mt-3 px-5 sm:px-6 pt-5 pb-6 space-y-5 relative z-10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
             <div className="relative shrink-0">
               {photoPath ? (
                 <img
                   src={fileUrl(photoPath)}
                   alt={user.name}
-                  className="w-24 h-24 rounded-2xl object-cover border-4 border-white shadow-lg bg-white"
+                  className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-2 border-slate-200 shadow-md bg-white"
                   data-testid="student-profile-photo"
                 />
               ) : (
-                <div className="w-24 h-24 rounded-2xl border-4 border-white shadow-lg bg-gradient-to-br from-[#ede9fe] to-[#d1fae5] flex items-center justify-center font-display text-3xl font-bold text-[#5b47e0]">
+                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-slate-200 shadow-md bg-gradient-to-br from-[#ede9fe] to-[#d1fae5] flex items-center justify-center font-display text-3xl font-bold text-[#5b47e0]">
                   {(user.name || "S").charAt(0).toUpperCase()}
                 </div>
               )}
@@ -1034,11 +1047,24 @@ export default function StudentPanel() {
                 />
               </label>
             </div>
-            <div className="pb-1">
+            <div className="min-w-0">
               <h3 className="font-display text-xl sm:text-2xl font-bold text-[#0f172a] leading-tight">{user.name}</h3>
-              <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                {user.student_id || "ME-STU"} · {user.course_title || user.class_level || "Mathematics"} ·{" "}
-                <span className={isApproved ? "text-emerald-700 font-bold" : "text-amber-800 font-bold"}>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1 flex flex-wrap items-center gap-1.5">
+                <span className="font-mono-me font-semibold text-slate-700">{user.student_id || "ME-STU"}</span>
+                <span>·</span>
+                <span>{user.course_title || user.class_level || "Mathematics"}</span>
+                <span>·</span>
+                <span
+                  className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                    approval === "COMPLETED"
+                      ? "bg-blue-100 text-blue-800"
+                      : approval === "APPROVED"
+                      ? "bg-emerald-100 text-emerald-800"
+                      : approval === "REJECTED"
+                      ? "bg-red-100 text-red-800"
+                      : "bg-amber-100 text-amber-900"
+                  }`}
+                >
                   {approval}
                 </span>
               </p>

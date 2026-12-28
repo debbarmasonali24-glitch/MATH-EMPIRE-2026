@@ -304,6 +304,7 @@ export function EduCalendarCard() {
 
 const BADGE_STYLE = {
   APPROVED: "bg-[#dcfce7] text-[#15803d]",
+  COMPLETED: "bg-[#dbeafe] text-[#1d4ed8]",
   PENDING: "bg-[#ffedd5] text-[#c2410c]",
   REJECTED: "bg-[#fee2e2] text-[#b91c1c]",
   PUBLISHED: "bg-[#dcfce7] text-[#15803d]",
@@ -383,8 +384,11 @@ export function EduPendingFeed({ title = "Application Status", items = [], to = 
           {items.slice(0, 6).map((a, idx) => {
             const st = a.status || "Pending Review";
             const approved = /approved/i.test(st);
+            const completed = /completed/i.test(st);
             const rejected = /rejected/i.test(st);
-            const pillCls = approved
+            const pillCls = completed
+              ? "bg-[#dbeafe] text-[#1d4ed8]"
+              : approved
               ? "bg-[#dcfce7] text-[#15803d]"
               : rejected
               ? "bg-[#fee2e2] text-[#b91c1c]"
@@ -396,7 +400,7 @@ export function EduPendingFeed({ title = "Application Status", items = [], to = 
                   <p className="text-[11px] text-slate-500 truncate">{a.course_title || a.sub || "Admission"}</p>
                 </div>
                 <span className={`shrink-0 rounded-lg px-2.5 py-0.5 text-[11px] font-semibold ${pillCls}`}>
-                  {approved ? "Approved" : rejected ? "Rejected" : "Pending"}
+                  {completed ? "Completed" : approved ? "Approved" : rejected ? "Rejected" : "Pending"}
                 </span>
               </div>
             );

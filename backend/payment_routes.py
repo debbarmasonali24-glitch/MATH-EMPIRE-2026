@@ -25,14 +25,16 @@ FESTIVAL_SETTINGS_ID = "festival_logo_settings"
 
 DEFAULT_PAYMENT_SETTINGS = {
     "upi_id": "",
+    "upi_number": "",
     "payee_name": "Math Empire",
     "merchant_code": "",
+    "is_merchant_upi": False,
     "qr_image_url": "",
     "admission_fee": 1500.0,
     "monthly_fee": 1200.0,
     "course_fee": 12000.0,
     "course_fees": {},  # { course_id: { admission_fee, monthly_fee, course_fee } }
-    "instructions": "Scan the UPI QR code or tap Pay via UPI App. Upload your payment screenshot and 12-digit UTR number. If money is deducted but shows Pending/Failed, mark it Pending so it stays protected in your Student Fees Wallet for 24 hours.",
+    "instructions": "Pay using the uploaded Official QR Code, UPI ID, or UPI Mobile Number inside PhonePe / GPay / Paytm, then enter your 12-digit UTR number and payment screenshot below.",
     "enabled": True,
 }
 
@@ -365,8 +367,10 @@ async def run_pending_wallet_checks() -> dict:
 # ---------------- Settings ----------------
 class PaymentSettingsIn(BaseModel):
     upi_id: str = Field(default="", max_length=160)
+    upi_number: str = Field(default="", max_length=30)
     payee_name: str = Field(default="Math Empire", max_length=120)
     merchant_code: str = Field(default="", max_length=40)
+    is_merchant_upi: bool = False
     qr_image_url: str = Field(default="", max_length=1000)
     admission_fee: float = Field(default=1500.0, ge=0)
     monthly_fee: float = Field(default=1200.0, ge=0)
@@ -394,6 +398,7 @@ async def update_payment_settings(body: PaymentSettingsIn, user=Depends(staff_on
         raise HTTPException(403, "Only Teacher, Management, Admin, or Advanced Admin can update UPI settings.")
     data = sanitize(body.model_dump())
     data["upi_id"] = (body.upi_id or "").strip()
+    data["upi_number"] = (body.upi_number or "").strip()
     data["payee_name"] = (body.payee_name or "Math Empire").strip()
     await db.settings.update_one(
         {"id": PAYMENT_SETTINGS_ID},
@@ -517,7 +522,7 @@ async def my_payments(year: int = 0, user=Depends(get_user)):
     await run_pending_wallet_checks()
     target_year = year or datetime.now(timezone.utc).year
     approval = (user.get("approval_status") or "PENDING").upper()
-    qr_unlocked = approval == "APPROVED"
+    qr_unlocked = approval in ("APPROVED", "COMPLETED")
 
     entries = await db.fee_ledger.find({"student_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(200)
     wallet_pending = await _recompute_student_wallet(user["id"])
@@ -534,6 +539,7 @@ async def my_payments(year: int = 0, user=Depends(get_user)):
     safe_settings = dict(settings)
     if not qr_unlocked:
         safe_settings["upi_id"] = ""
+        safe_settings["upi_number"] = ""
         safe_settings["qr_image_url"] = ""
 
     fees_card = _build_course_fees_card(user, student_course, course_fee_schedule, entries, target_year)
@@ -574,7 +580,7 @@ async def my_payments(year: int = 0, user=Depends(get_user)):
 async def submit_payment(body: PaymentSubmitIn, user=Depends(get_user)):
     if user.get("role") != "student":
         raise HTTPException(403, "Student account required")
-    if (user.get("approval_status") or "PENDING").upper() != "APPROVED":
+    if (user.get("approval_status") or "PENDING").upper() not in ("APPROVED", "COMPLETED"):
         raise HTTPException(403, "Your application is pending administrator approval. Auto course QR payment unlocks after approval.")
     fee_type = body.fee_type.lower().strip()
     if fee_type not in ("admission", "monthly", "course"):

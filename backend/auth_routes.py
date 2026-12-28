@@ -239,6 +239,7 @@ class UserIn(BaseModel):
     parent_email: Optional[str] = ""
     class_level: Optional[str] = ""
     school: Optional[str] = ""
+    approval_status: Optional[str] = "APPROVED"
     active: Optional[bool] = True
 
 
@@ -364,10 +365,12 @@ def _can_touch(actor, role: str):
 
 
 @router.get("/users")
-async def list_users(role: str = "", q: str = "", course_id: str = "", user=Depends(staff_only)):
+async def list_users(role: str = "", q: str = "", course_id: str = "", approval_status: str = "", user=Depends(staff_only)):
     query = {"deleted": {"$ne": True}}
     if role == "student":
         query["role"] = "student"
+        if approval_status:
+            query["approval_status"] = approval_status.strip().upper()
     elif role == "staff":
         if not has(user, "manage_users"):
             raise HTTPException(403, "No permission")
@@ -413,8 +416,8 @@ async def update_user(uid: str, body: UserUpdate, user=Depends(staff_only)):
         data["student_id"] = sid_val
     if "approval_status" in data and target["role"] == "student":
         st = data["approval_status"].strip().upper()
-        if st not in ("PENDING", "APPROVED", "REJECTED"):
-            raise HTTPException(400, "approval_status must be PENDING, APPROVED, or REJECTED")
+        if st not in ("PENDING", "APPROVED", "REJECTED", "COMPLETED"):
+            raise HTTPException(400, "approval_status must be PENDING, APPROVED, REJECTED, or COMPLETED")
         data["approval_status"] = st
     await db.users.update_one({"id": uid}, {"$set": data})
     if data.get("course_id") and data["course_id"] != target.get("course_id"):

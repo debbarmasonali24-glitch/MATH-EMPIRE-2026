@@ -30,7 +30,14 @@ function UserForm({ initial, fields, roles, courses, onSaved, onClose }) {
       {fields.filter(([k]) => f.id || k !== "student_id").map(([k, l, type]) => (
         <label key={k} className="block"><span className="text-xs uppercase tracking-wider text-[#9AA3B8]">{l}</span>
           {type === "course" ? <select className={`${inp} mt-1`} value={f[k] || ""} onChange={(e) => setF({ ...f, [k]: e.target.value })} data-testid={`user-${k}`}><option value="">No course</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
-            : type === "approval" ? <select className={`${inp} mt-1`} value={f[k] || "APPROVED"} onChange={(e) => setF({ ...f, [k]: e.target.value })} data-testid={`user-${k}`}><option value="PENDING">PENDING</option><option value="APPROVED">APPROVED</option><option value="REJECTED">REJECTED</option></select>
+            : type === "approval" ? (
+              <select className={`${inp} mt-1`} value={f[k] || "APPROVED"} onChange={(e) => setF({ ...f, [k]: e.target.value })} data-testid={`user-${k}`}>
+                <option value="PENDING">PENDING</option>
+                <option value="APPROVED">APPROVED</option>
+                <option value="COMPLETED">COMPLETED</option>
+                <option value="REJECTED">REJECTED</option>
+              </select>
+            )
             : type === "role" ? <select className={`${inp} mt-1`} value={f[k] || ""} onChange={(e) => setF({ ...f, [k]: e.target.value })} data-testid={`user-${k}`}>{roles.filter((r) => r.key !== "student").map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}</select>
               : <input className={`${inp} mt-1`} value={f[k] || ""} onChange={(e) => setF({ ...f, [k]: e.target.value })} data-testid={`user-${k}`} />}
         </label>
@@ -50,11 +57,12 @@ function UsersTable({ role, title, sub, fields }) {
   const [courses, setCourses] = useState([]);
   const [q, setQ] = useState("");
   const [course, setCourse] = useState("");
+  const [approvalFilter, setApprovalFilter] = useState("");
   const [edit, setEdit] = useState(null);
   const [cred, setCred] = useState(null);
   const load = useCallback(async () => {
-    try { const { data } = await api.get("/users", { params: { role, q, course_id: course } }); setItems(data); } catch (e) { toast.error(errMsg(e)); setItems([]); }
-  }, [role, q, course]);
+    try { const { data } = await api.get("/users", { params: { role, q, course_id: course, approval_status: approvalFilter } }); setItems(data); } catch (e) { toast.error(errMsg(e)); setItems([]); }
+  }, [role, q, course, approvalFilter]);
   useEffect(() => {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
@@ -71,7 +79,16 @@ function UsersTable({ role, title, sub, fields }) {
     <div>
       <PageTitle title={title} sub={sub}>
         <div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-[#9AA3B8]" /><input className={`${inp} pl-8 w-52`} placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} data-testid={`${role}-search`} /></div>
-        {role === "student" && <select className={`${inp} w-48`} value={course} onChange={(e) => setCourse(e.target.value)} data-testid="student-course-filter"><option value="">All courses</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>}
+        {role === "student" && <select className={`${inp} w-44`} value={course} onChange={(e) => setCourse(e.target.value)} data-testid="student-course-filter"><option value="">All courses</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>}
+        {role === "student" && (
+          <select className={`${inp} w-40`} value={approvalFilter} onChange={(e) => setApprovalFilter(e.target.value)} data-testid="student-status-filter">
+            <option value="">All statuses</option>
+            <option value="PENDING">PENDING</option>
+            <option value="APPROVED">APPROVED</option>
+            <option value="COMPLETED">COMPLETED</option>
+            <option value="REJECTED">REJECTED</option>
+          </select>
+        )}
         {canCred && <button className={btn} onClick={() => setEdit({ role: role === "student" ? "student" : "teacher", active: true })} data-testid={`add-${role}-btn`}><Plus size={15} /> {role === "student" ? "Create student login" : "Add staff user"}</button>}
       </PageTitle>
       <Panel className="overflow-x-auto dash-scroll">
@@ -88,7 +105,17 @@ function UsersTable({ role, title, sub, fields }) {
                   {u.active === false ? <Badge tone="red">Suspended</Badge> : <Badge tone="green">Active</Badge>}
                   {role === "student" && (
                     <span className="ml-2">
-                      <Badge tone={(u.approval_status || "APPROVED") === "APPROVED" ? "green" : u.approval_status === "REJECTED" ? "red" : "gold"}>
+                      <Badge
+                        tone={
+                          (u.approval_status || "APPROVED") === "COMPLETED"
+                            ? "blue"
+                            : (u.approval_status || "APPROVED") === "APPROVED"
+                            ? "green"
+                            : u.approval_status === "REJECTED"
+                            ? "red"
+                            : "gold"
+                        }
+                      >
                         {u.approval_status || "APPROVED"}
                       </Badge>
                     </span>

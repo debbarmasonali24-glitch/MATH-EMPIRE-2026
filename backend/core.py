@@ -272,7 +272,7 @@ def student_approval_status(user) -> str:
 
 
 def is_approved_student(user) -> bool:
-    return bool(user) and user.get("role") == "student" and student_approval_status(user) == "APPROVED"
+    return bool(user) and user.get("role") == "student" and student_approval_status(user) in ("APPROVED", "COMPLETED")
 
 
 def ensure_student_approved(user):

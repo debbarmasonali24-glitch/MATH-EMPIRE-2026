@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, fileUrl, fmtDate } from "../../lib/api";
-import { PageTitle, Panel, Loading, Empty, Modal, inp, btn, btnGhost } from "../../components/dash/ui";
+import { PageTitle, Panel, Loading, Empty, Modal, FileInput, inp, btn, btnGhost } from "../../components/dash/ui";
 import FestivalLogo, { FESTIVAL_EVENTS } from "../../components/FestivalLogo";
 import CourseFeesCard from "../../components/CourseFeesCard";
 
@@ -363,10 +363,14 @@ export default function PaymentsLedger() {
         <Panel className="p-6 max-w-4xl">
           <form onSubmit={saveSettings} className="space-y-5">
             <h3 className="font-display text-xl flex items-center gap-2"><QrCode size={18} className="text-[#0f766e]" /> Configure UPI QR & Course-Wise Fees</h3>
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid sm:grid-cols-3 gap-4">
               <label className="text-xs font-medium text-[#475569]">
                 UPI ID *
-                <input className={`${inp} mt-1 font-mono-me`} value={cfg.upi_id || ""} onChange={(e) => setCfg({ ...cfg, upi_id: e.target.value })} placeholder="yourname@okaxis" />
+                <input className={`${inp} mt-1 font-mono-me`} value={cfg.upi_id || ""} onChange={(e) => setCfg({ ...cfg, upi_id: e.target.value })} placeholder="yourname@okaxis or 7630067176-2@ibl" />
+              </label>
+              <label className="text-xs font-medium text-[#475569]">
+                UPI Mobile Number (PhonePe / GPay / Paytm)
+                <input className={`${inp} mt-1 font-mono-me`} value={cfg.upi_number || ""} onChange={(e) => setCfg({ ...cfg, upi_number: e.target.value })} placeholder="e.g. 7630067176" />
               </label>
               <label className="text-xs font-medium text-[#475569]">
                 Payee / Institute Name
@@ -444,10 +448,31 @@ export default function PaymentsLedger() {
               </div>
             )}
 
-            <label className="text-xs font-medium text-[#475569] block">
-              Custom QR Image URL (optional — leave blank to auto-generate UPI QR)
-              <input className={`${inp} mt-1`} value={cfg.qr_image_url || ""} onChange={(e) => setCfg({ ...cfg, qr_image_url: e.target.value })} placeholder="https://..." />
-            </label>
+            <div className="rounded-xl border border-slate-200 bg-[#f8fafc] p-4 space-y-3">
+              <div>
+                <p className="text-xs font-bold text-slate-800">Upload PhonePe / GPay / Bank QR Screenshot (Recommended)</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Personal UPI IDs get declined if opened via browser app-jump links (&quot;payment declined for security reasons&quot;). Uploading your real PhonePe/GPay QR photo + Mobile Number lets students scan &amp; pay without NPCI blocks.
+                </p>
+              </div>
+              <FileInput
+                value={cfg.qr_image_url || ""}
+                onChange={(url) => setCfg({ ...cfg, qr_image_url: url })}
+                accept="image/*"
+              />
+              <label className="text-xs font-medium text-[#475569] block">
+                Or paste QR Image URL manually (leave blank to auto-generate standard QR)
+                <input className={`${inp} mt-1`} value={cfg.qr_image_url || ""} onChange={(e) => setCfg({ ...cfg, qr_image_url: e.target.value })} placeholder="https://..." />
+              </label>
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-700 pt-1">
+                <input
+                  type="checkbox"
+                  checked={Boolean(cfg.is_merchant_upi)}
+                  onChange={(e) => setCfg({ ...cfg, is_merchant_upi: e.target.checked })}
+                />
+                Verified Business / Merchant UPI ID (only check this if using PhonePe Business / GPay for Business; keep unchecked for personal @ibl/@ybl/@okaxis IDs to avoid security declines)
+              </label>
+            </div>
             <label className="text-xs font-medium text-[#475569] block">
               Payment Instructions
               <textarea rows={3} className={`${inp} mt-1`} value={cfg.instructions || ""} onChange={(e) => setCfg({ ...cfg, instructions: e.target.value })} />

@@ -1,5 +1,20 @@
 import { useEffect, useState, useCallback } from "react";
-import { QrCode, Wallet, Upload, CheckCircle2, Clock, Copy, ExternalLink, Sparkles, XCircle, Lock, GraduationCap } from "lucide-react";
+import {
+  QrCode,
+  Wallet,
+  Upload,
+  CheckCircle2,
+  Clock,
+  Copy,
+  ExternalLink,
+  Sparkles,
+  XCircle,
+  Lock,
+  GraduationCap,
+  Download,
+  Phone,
+  ShieldCheck,
+} from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, fileUrl, fmtDate } from "../../lib/api";
 import { Panel, Loading, Empty, inp, btn, btnGhost } from "../../components/dash/ui";
@@ -29,6 +44,16 @@ const MONTH_OPTIONS = [
   `December ${YEAR}`,
 ];
 
+/**
+ * Extract 10-digit Indian mobile number from explicit upi_number or UPI ID prefix (e.g. 7630067176-2@ibl -> 7630067176).
+ */
+function inferUpiMobile(upiNumber, upiId) {
+  const cleanExplicit = String(upiNumber || "").replace(/\D/g, "");
+  if (cleanExplicit.length >= 10) return cleanExplicit.slice(-10);
+  const m = String(upiId || "").match(/([6-9]\d{9})/);
+  return m ? m[1] : "";
+}
+
 export default function StudentFeesTab() {
   const [data, setData] = useState(null);
   const [utr, setUtr] = useState("");
@@ -48,7 +73,6 @@ export default function StudentFeesTab() {
       .get("/my/payments")
       .then((r) => {
         setData(r.data);
-        // Auto-pick first DUE month from card if current month is already paid
         const cardMonths = r.data?.fees_card?.months || [];
         const currentLabel = new Date().toLocaleString("en-IN", { month: "long", year: "numeric" });
         const curObj = cardMonths.find((m) => m.month_label.toLowerCase() === currentLabel.toLowerCase());
@@ -103,6 +127,8 @@ export default function StudentFeesTab() {
   const monthlyAmount = Number(sched.monthly_fee || 1200);
   const qrUnlocked = Boolean(data.qr_unlocked);
   const s = data.settings || {};
+  const upiMobile = inferUpiMobile(s.upi_number, s.upi_id);
+  const isMerchant = Boolean(s.is_merchant_upi);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -147,18 +173,42 @@ export default function StudentFeesTab() {
     }
   };
 
+  // Standard P2P-safe QR URI (omits fixed amount lock unless Verified Business Merchant UPI is configured,
+  // preventing PhonePe/GPay NPCI "declined for security reasons" errors on personal UPI IDs).
   const courseShort = (course?.title || "COURSE").replace(/[^A-Za-z0-9 ]/g, "").slice(0, 18);
   const upiNote = `${data.student_info?.student_id || "STU"} ${courseShort} ${monthLabel}`.trim();
-  const upiLink = qrUnlocked && s.upi_id
-    ? `upi://pay?pa=${encodeURIComponent(s.upi_id)}&pn=${encodeURIComponent(s.payee_name || "Math Empire")}&am=${encodeURIComponent(monthlyAmount.toFixed(2))}&tn=${encodeURIComponent(upiNote)}&cu=INR`
-    : "";
+  const qrPayload =
+    qrUnlocked && s.upi_id
+      ? isMerchant
+        ? `upi://pay?pa=${encodeURIComponent(s.upi_id)}&pn=${encodeURIComponent(s.payee_name || "Math Empire")}&am=${encodeURIComponent(monthlyAmount.toFixed(2))}&tn=${encodeURIComponent(upiNote)}&cu=INR`
+        : `upi://pay?pa=${encodeURIComponent(s.upi_id)}&pn=${encodeURIComponent(s.payee_name || "Math Empire")}&cu=INR`
+      : "";
   const qrSrc = !qrUnlocked
     ? ""
     : s.qr_image_url
       ? fileUrl(s.qr_image_url)
-      : upiLink
-        ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=${encodeURIComponent(upiLink)}`
+      : qrPayload
+        ? `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=${encodeURIComponent(qrPayload)}`
         : "";
+
+  const downloadQrImage = async () => {
+    if (!qrSrc) return;
+    try {
+      const resp = await fetch(qrSrc);
+      const blob = await resp.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = `MathEmpire-Fee-QR-${monthLabel.replace(/\s+/g, "-")}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objUrl);
+      toast.success("QR saved! Open PhonePe / GPay → Scan any QR → Upload from Gallery.");
+    } catch {
+      window.open(qrSrc, "_blank", "noreferrer");
+    }
+  };
 
   return (
     <div className="space-y-6" data-testid="student-fees-tab">
@@ -202,24 +252,33 @@ export default function StudentFeesTab() {
           </p>
         </Panel>
       ) : (
-        <div className="grid lg:grid-cols-[0.85fr_1.15fr] gap-6">
+        <div className="grid lg:grid-cols-[0.88fr_1.12fr] gap-6">
           <Panel className="p-6 text-center space-y-4">
             <div className="space-y-1">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f0fdf9] border border-[#99f6e4] text-xs font-bold text-[#0f766e]">
                 <GraduationCap size={13} /> {course?.title || "Registered Course"}
               </span>
-              <h3 className="font-display text-2xl font-bold flex items-center justify-center gap-2 pt-1">
-                <QrCode size={22} className="text-[#0f766e]" /> Auto Monthly Course QR
+              <h3 className="font-display text-2xl font-bold flex items-center justify-center gap-2 pt-1 text-[#0f172a]">
+                <QrCode size={22} className="text-[#0f766e]" /> Course Payment QR &amp; UPI
               </h3>
               <p className="text-xs text-slate-600">
-                Auto-generated strictly for your course &amp; selected month (<b>{monthLabel}</b>)
+                Pay <b>₹{monthlyAmount.toFixed(0)}</b> for <b>{monthLabel}</b>
               </p>
             </div>
 
             {qrSrc ? (
-              <div className="inline-block bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                <img src={qrSrc} alt="Auto Course UPI Payment QR" className="w-52 h-52 mx-auto object-contain" />
-                <p className="text-sm font-bold text-[#0f766e] mt-2">Pay ₹{monthlyAmount.toFixed(0)} · {monthLabel}</p>
+              <div className="inline-block bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm space-y-2">
+                <img src={qrSrc} alt="Course UPI Payment QR" className="w-52 h-52 mx-auto object-contain" />
+                <div className="pt-1 border-t border-slate-100">
+                  <p className="text-sm font-bold text-[#0f766e]">Pay ₹{monthlyAmount.toFixed(0)} · {monthLabel}</p>
+                  <button
+                    type="button"
+                    onClick={downloadQrImage}
+                    className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#5b47e0] hover:underline"
+                  >
+                    <Download size={13} /> Save QR to Scan in PhonePe / GPay Gallery
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="p-8 rounded-xl border border-dashed border-slate-300 text-sm text-slate-600">
@@ -227,30 +286,69 @@ export default function StudentFeesTab() {
               </div>
             )}
 
-            {s.upi_id && (
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-[#0f172a]">{s.payee_name || "Math Empire"}</p>
-                <button
-                  type="button"
-                  onClick={() => { navigator.clipboard?.writeText(s.upi_id); toast.success("UPI ID copied!"); }}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-300 text-xs font-mono-me hover:bg-slate-200 text-slate-800"
-                >
-                  {s.upi_id} <Copy size={13} />
-                </button>
-                {upiLink && (
-                  <div>
-                    <a href={upiLink} className={`${btn} justify-center w-full mt-2`}>
-                      <ExternalLink size={15} /> Pay ₹{monthlyAmount.toFixed(0)} via UPI App
-                    </a>
+            {(s.upi_id || upiMobile) && (
+              <div className="space-y-2.5 text-left bg-[#f8fafc] border border-slate-200 rounded-2xl p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center justify-between">
+                  <span>Direct UPI Pay Details</span>
+                  <span className="text-[#0f766e]">{s.payee_name || "Math Empire"}</span>
+                </p>
+
+                {s.upi_id && (
+                  <div className="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] uppercase text-slate-400 font-bold">UPI ID</p>
+                      <p className="text-xs font-mono-me font-bold text-[#0f172a] truncate">{s.upi_id}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { navigator.clipboard?.writeText(s.upi_id); toast.success("UPI ID copied! Open PhonePe/GPay → To UPI ID → Paste."); }}
+                      className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#f5f3ff] text-[#5b47e0] text-xs font-semibold hover:bg-[#ede9fe]"
+                    >
+                      <Copy size={12} /> Copy UPI
+                    </button>
                   </div>
+                )}
+
+                {upiMobile && (
+                  <div className="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] uppercase text-slate-400 font-bold">Mobile Number (PhonePe / GPay)</p>
+                      <p className="text-xs font-mono-me font-bold text-[#0f172a] flex items-center gap-1">
+                        <Phone size={11} className="text-[#0f766e]" /> {upiMobile}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { navigator.clipboard?.writeText(upiMobile); toast.success("Mobile number copied! Open PhonePe/GPay → To Mobile Number → Paste."); }}
+                      className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#f0fdf9] text-[#0f766e] text-xs font-semibold hover:bg-[#ccfbf1]"
+                    >
+                      <Copy size={12} /> Copy No.
+                    </button>
+                  </div>
+                )}
+
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-[11px] text-emerald-900 space-y-1">
+                  <p className="font-bold flex items-center gap-1">
+                    <ShieldCheck size={13} className="text-emerald-700" /> Avoid &quot;Payment declined for security reasons&quot;:
+                  </p>
+                  <p>
+                    Open <b>PhonePe / GPay / Paytm directly</b> and pay using <b>Copy UPI ID</b>, <b>Copy Mobile Number</b>, or <b>Scan QR from Gallery</b> (after tapping Save QR above), then submit your 12-digit UTR &amp; screenshot on the right.
+                  </p>
+                </div>
+
+                {isMerchant && qrPayload && (
+                  <a href={qrPayload} className={`${btn} justify-center w-full mt-1`}>
+                    <ExternalLink size={15} /> Open Verified Merchant UPI App (₹{monthlyAmount.toFixed(0)})
+                  </a>
                 )}
               </div>
             )}
+
             <p className="text-xs text-slate-500 leading-relaxed">{s.instructions}</p>
           </Panel>
 
           <Panel className="p-6">
-            <h3 className="font-display text-2xl font-bold mb-1 flex items-center gap-2">
+            <h3 className="font-display text-2xl font-bold mb-1 flex items-center gap-2 text-[#0f172a]">
               <Sparkles size={20} className="text-[#0f766e]" /> Pay Monthly Fee ({course?.title || "My Course"})
             </h3>
             <p className="text-xs text-slate-500 mb-4">
