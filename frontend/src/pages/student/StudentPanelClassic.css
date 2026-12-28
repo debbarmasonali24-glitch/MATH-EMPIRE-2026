@@ -56,30 +56,80 @@
 }
 
 .me-student-portal [class*="text-[#D4AF37]"] {
-  color: #6d5ce8 !important;
+  color: #5b47e0 !important;
 }
 
 .me-student-portal [class*="border-[#2a3558]"] {
   border-color: #e9ecf5 !important;
 }
 
+/* Guarantee ZERO faint yellow/amber/white unreadable info text on light backgrounds */
+.me-student-portal .text-amber-100,
+.me-student-portal .text-amber-200,
+.me-student-portal .text-amber-300,
+.me-student-portal .text-amber-400,
+.me-student-portal .text-yellow-100,
+.me-student-portal .text-yellow-200,
+.me-student-portal .text-yellow-300,
+.me-student-portal .text-yellow-400,
+.me-student-portal [class*="text-amber-100"],
+.me-student-portal [class*="text-amber-200"],
+.me-student-portal [class*="text-amber-300"] {
+  color: #78350f !important;
+}
+
+.me-student-portal .text-red-200,
+.me-student-portal .text-red-300 {
+  color: #b91c1c !important;
+}
+
+.me-student-portal .text-emerald-300,
+.me-student-portal .text-emerald-400,
+.me-student-portal .text-green-400 {
+  color: #047857 !important;
+}
+
+/* Prevent white-on-white inside cards while preserving colored banners & buttons */
+.me-student-portal .me-panel .text-white,
+.me-student-portal main .text-white {
+  color: #0f172a;
+}
+
 /* Preserve white text on intentional dark/violet/teal/emerald elements */
 .me-student-portal .me-hero-violet,
 .me-student-portal .me-hero-violet *,
+.me-student-portal .me-hero-photo-btn,
+.me-student-portal .me-hero-photo-btn *,
 .me-student-portal .me-mobile-dock,
 .me-student-portal .me-mobile-dock button:not(.is-active),
 .me-student-portal [class*="bg-[#7c6dfa]"],
+.me-student-portal [class*="bg-[#7c6dfa]"] *,
 .me-student-portal [class*="bg-emerald-600"],
+.me-student-portal [class*="bg-emerald-600"] *,
 .me-student-portal [class*="bg-blue-600"],
-.me-student-portal [class*="bg-[#1d4ed8]"] {
-  color: #ffffff;
+.me-student-portal [class*="bg-blue-600"] *,
+.me-student-portal [class*="bg-[#1d4ed8]"],
+.me-student-portal [class*="bg-[#1d4ed8]"] * {
+  color: #ffffff !important;
 }
 
-.me-student-portal .me-hero-violet .me-hero-pill {
+.me-student-portal .me-hero-pill,
+.me-student-portal .me-hero-pill * {
   color: #1e293b !important;
 }
 
-.me-student-portal .me-mobile-dock .is-active {
+.me-student-portal .me-hero-pill.me-pill-mint,
+.me-student-portal .me-hero-pill.me-pill-mint * {
+  color: #065f46 !important;
+}
+
+.me-student-portal .me-hero-pill.me-pill-violet,
+.me-student-portal .me-hero-pill.me-pill-violet * {
+  color: #5b21b6 !important;
+}
+
+.me-student-portal .me-mobile-dock .is-active,
+.me-student-portal .me-mobile-dock .is-active * {
   background: #ffffff !important;
   color: #18181b !important;
 }

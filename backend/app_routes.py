@@ -938,7 +938,17 @@ async def _solve_math_question(q: str, attachment_url: str = "", attachment_type
     if ai_txt:
         return ai_txt
 
-    raw = (q or "").strip()
+    raw = (
+        (q or "")
+        .strip()
+        .replace("√", "sqrt")
+        .replace("π", "pi")
+        .replace("−", "-")
+        .replace("²", "^2")
+        .replace("³", "^3")
+    )
+    if raw.startswith("∫"):
+        raw = "integrate " + raw[1:].replace("dx", "").strip()
     low = raw.lower()
 
     if not raw and attachment_url:
@@ -1098,6 +1108,65 @@ async def ai_math_tutor(body: MathBotIn, user=Depends(get_user)):
 
 @router.post("/ai/math-tutor-public")
 async def ai_math_tutor_public(body: MathBotIn):
-    """Public AI Math Bot available directly from the Math Empire Home page."""
-    reply = await _solve_math_question(body.question, body.attachment_url or "", body.attachment_type or "")
+    """Public AI Institute Guide for main website: promotes Math Empire & guides on admission."""
+    raw = (body.question or "").strip()
+    low = raw.lower()
+
+    courses = await db.courses.find({"published": True}, {"_id": 0, "title": 1, "category": 1, "duration": 1}).sort("order", 1).to_list(25)
+    course_titles = ", ".join([c.get("title", "") for c in courses if c.get("title")][:12]) or (
+        "Class 8, Class 9, Class 10, Class 11, Class 12, JEE Main, JEE Advanced, WBJEE, BITSAT, IIT Foundation & Olympiad"
+    )
+
+    if any(k in low for k in ("admis", "apply", "join", "enroll", "enrol", "register", "form", "how to")):
+        reply = (
+            "How to Take Admission at Math Empire:\n"
+            "1. Click Apply / Online Admission in the top menu (or visit #/admission).\n"
+            "2. Fill in Step 1 (Student Details) and Step 2 (Parent / Guardian Name & Phone — compulsory).\n"
+            "3. In Step 3 (Academic), type your Agartala school name or short form (like HCS, DBS, KV, UKA) and select your exact school, Class & Board.\n"
+            "4. Choose your course (School Classes or JEE / WBJEE / BITSAT) and submit.\n"
+            "5. You immediately receive your unique Student ID (ME-STU-2026-...) and Temporary Password to log into your Student Portal while Admin reviews & approves your admission!"
+        )
+    elif any(k in low for k in ("course", "class", "jee", "wbjee", "bitsat", "olympiad", "foundation", "syllabus", "batch")):
+        reply = (
+            "Courses Offered at Math Empire (Dr. Subrata Saha):\n"
+            f"Active Programs: {course_titles}.\n\n"
+            "Every course includes structured concept lectures, DPPs & study materials, question papers, online proctored tests, Top-3 Course Scorecards, live class timetables, and Free 24×7 AI Math Tutor access inside the Student Portal."
+        )
+    elif any(k in low for k in ("fee", "pay", "upi", "qr", "wallet", "cost", "price")):
+        reply = (
+            "Fees & UPI QR Wallet System:\n"
+            "• Different courses have dedicated Admission Fee, Monthly Fee, and Course Fee structures.\n"
+            "• Inside the Student Portal → Fees & QR Pay, students can scan the institute UPI QR or tap to pay via UPI app.\n"
+            "• Our AI Accounts Checker verifies UTR & payment screenshots automatically, and holds failed/pending deductions safely in your 24-hour Pending Fees Wallet."
+        )
+    elif any(k in low for k in ("app", "apk", "android", "download", "play", "mobile", "phone")):
+        reply = (
+            "Math Empire Student Android App:\n"
+            "• Scroll to the Download App section on the home page (or open Student Portal → Mobile App / APK) to download the official Math Empire Student APK directly.\n"
+            "• Features include 3D Face ID Unlock, Class Timetable, Top-3 Scorecards, Online Tests, Fee QR Pay, and Free 24×7 AI Math Bot!"
+        )
+    elif any(k in low for k in ("founder", "subrata", "sir", "teacher", "about", "institute", "agartala", "topper", "result")):
+        reply = (
+            "About Math Empire — A School of Mathematics:\n"
+            "• Founded by Dr. Subrata Saha in Agartala, Tripura — mentoring students from Classes 8–12 to JEE Main, JEE Advanced, WBJEE, BITSAT & Olympiads.\n"
+            "• Check our Toppers and Our Achievers & Achievements sections on the Home Page to see recent ranks and student milestones.\n"
+            "• Ready to join? Open Online Admission (#/admission) to get your Student ID today!"
+        )
+    elif any(k in low for k in ("solve", "ai bot", "math", "differentiate", "integrate", "equation", "lcm", "hcf", "sqrt", "=", "+", "-", "^", "calc", "trig", "doubt")):
+        reply = (
+            "Looking to solve math problems with AI?\n"
+            "• Our Free 24×7 AI Math Problem Solver (with step-by-step equations, calculus, math symbols toolbar, plus Photo & Video doubt upload) is FREE inside the Student Portal!\n"
+            "• Existing student? Sign In (#/login) and open the AI Math Tutor tab.\n"
+            "• New student? Apply for Online Admission (#/admission) — you will get your Student ID & temporary login immediately!"
+        )
+    else:
+        reply = (
+            "Welcome to Math Empire — A School of Mathematics (Agartala) by Dr. Subrata Saha!\n\n"
+            "I am your Admissions & Institute Guide. Ask me about:\n"
+            "• How to take online admission step-by-step\n"
+            f"• Courses ({course_titles})\n"
+            "• Fees, QR UPI payment & 24h Pending Wallet\n"
+            "• Student Android APK, Toppers & Scorecards\n\n"
+            "Need help solving math homework/questions? Sign in to your Student Portal for the Free 24×7 AI Math Solver with photo, video & math symbols!"
+        )
     return {"reply": reply, "asked_at": now()}

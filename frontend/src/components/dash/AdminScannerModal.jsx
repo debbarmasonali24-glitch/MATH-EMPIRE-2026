@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { QrCode, Fingerprint, X, ShieldCheck } from "lucide-react";
+import { QrCode, Fingerprint, X, ShieldCheck, Camera } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { verifyAdminBiometric } from "../../lib/biometric";
+import QrCameraScanner from "../QrCameraScanner";
 
 /**
  * Strictly Super Admin (Advanced Admin) ONLY QR Scanner + Fingerprint Verification tool.
@@ -15,6 +16,7 @@ export default function AdminScannerModal({ open, onClose }) {
   const [scannedId, setScannedId] = useState("");
   const [masterCode, setMasterCode] = useState("");
   const [fingerprintOk, setFingerprintOk] = useState(false);
+  const [showCam, setShowCam] = useState(false);
   const [busy, setBusy] = useState(false);
 
   if (!open || !user || user.role !== "super_admin" || user._master_access) return null;
@@ -74,17 +76,37 @@ export default function AdminScannerModal({ open, onClose }) {
         </div>
 
         <form onSubmit={enterAccount} className="space-y-3.5">
-          <label className="block text-xs font-semibold text-slate-700">
-            Scanned QR Code / Student ID / Staff Email
+          {showCam && (
+            <QrCameraScanner
+              autoStart
+              onScan={(code) => {
+                setScannedId(code);
+                setShowCam(false);
+              }}
+              onClose={() => setShowCam(false)}
+            />
+          )}
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-700">Scanned QR Code / Student ID / Staff Email</span>
+              <button
+                type="button"
+                onClick={() => setShowCam((v) => !v)}
+                className="text-[11px] font-semibold text-[#0f766e] hover:underline inline-flex items-center gap-1"
+              >
+                <Camera size={12} /> {showCam ? "Hide Camera" : "Scan with Camera"}
+              </button>
+            </div>
             <input
-              className="mt-1 w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 font-mono-me"
+              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 font-mono-me"
               placeholder="ME-QR:... or ME-STU-2026-..."
               value={scannedId}
               onChange={(e) => setScannedId(e.target.value)}
               required
               autoFocus
             />
-          </label>
+          </div>
 
           <button
             type="button"

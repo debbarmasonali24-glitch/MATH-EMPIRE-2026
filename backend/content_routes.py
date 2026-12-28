@@ -391,7 +391,9 @@ class ApplicationIn(BaseModel):
 async def submit_application(body: ApplicationIn):
     from auth_routes import create_user_record
     data = sanitize(body.model_dump())
-    for f in ["full_name", "phone", "email", "parent_name", "parent_phone", "course_id", "address"]:
+    if not str(data.get("parent_name", "")).strip():
+        raise HTTPException(400, "Parent / Guardian name is compulsory and cannot be submitted empty.")
+    for f in ["full_name", "phone", "email", "parent_name", "parent_phone", "school", "course_id", "address"]:
         if not str(data.get(f, "")).strip():
             raise HTTPException(400, f"{f.replace('_', ' ').title()} is required")
     email_norm = data["email"].strip().lower()

@@ -3,7 +3,8 @@ import { X, Sparkles, MessageSquare } from "lucide-react";
 import MathAiBot, { Robot3DAvatar } from "../pages/student/MathAiBot";
 
 /**
- * Home page showcase section featuring the 3D AI Math Bot + Video/Photo question upload.
+ * Home page showcase section featuring the 3D AI Admissions & Math Empire Assistant.
+ * (Public bot guides on Math Empire courses & admission; Free AI Math Problem Solver with photo/video lives inside Student Portal.)
  */
 export function HomeAiBotSection() {
   return (
@@ -13,19 +14,21 @@ export function HomeAiBotSection() {
           <div className="flex items-center gap-4">
             <Robot3DAvatar size="lg" />
             <div>
-              <p className="uppercase tracking-[0.22em] text-xs font-semibold text-[#9a6e10]">24×7 AI Math Assistant</p>
+              <p className="uppercase tracking-[0.22em] text-xs font-semibold text-[#9a6e10]">24×7 Institute &amp; Admissions Guide</p>
               <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#0f291e] mt-1">
-                3D Math AI Tutor
+                Math Empire 3D Assistant
               </h2>
             </div>
           </div>
           <p className="text-base text-[#334155] leading-relaxed">
-            Solve equations, calculus derivatives &amp; integrals, HCF/LCM, trigonometry, JEE formulas, or upload a **photo or video** of your mathematics question directly from the home page.
+            Explore Math Empire programs, Agartala batches, fee structure, toppers, and how to complete your{" "}
+            <strong className="font-semibold text-[#0f291e]">online admission step-by-step</strong>. Enrolled students get our{" "}
+            <strong className="font-semibold text-[#0f291e]">Free 24×7 AI Math Problem Solver</strong> with symbols, photo &amp; video doubt upload right inside the Student Portal.
           </p>
           <div className="flex flex-wrap gap-2 text-xs font-semibold text-[#0f291e]">
-            <span className="px-3 py-1.5 rounded-full bg-white border border-[#d8d0bf]">✓ Step-by-step Solver</span>
-            <span className="px-3 py-1.5 rounded-full bg-white border border-[#d8d0bf]">✓ Photo &amp; Video Doubts</span>
-            <span className="px-3 py-1.5 rounded-full bg-white border border-[#d8d0bf]">✓ Classes 8–12 &amp; JEE</span>
+            <span className="px-3 py-1.5 rounded-full bg-white border border-[#d8d0bf]">✓ Step-by-Step Admission Guide</span>
+            <span className="px-3 py-1.5 rounded-full bg-white border border-[#d8d0bf]">✓ Classes 8–12, JEE, WBJEE &amp; BITSAT</span>
+            <span className="px-3 py-1.5 rounded-full bg-white border border-[#d8d0bf]">✓ Free Math Solver Inside Student Portal</span>
           </div>
         </div>
 
@@ -47,15 +50,17 @@ export default function MathBot3DWidget({ isPublic = true }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="fixed bottom-6 left-5 z-40 flex items-center gap-2.5 bg-white/95 backdrop-blur border border-violet-200 rounded-full pl-2 pr-4 py-1.5 shadow-xl hover:scale-105 transition-transform"
-        aria-label="Open 3D AI Math Tutor"
+        aria-label="Open Math Empire 3D Assistant"
         data-testid="floating-3d-bot-btn"
       >
         <Robot3DAvatar size="sm" />
         <span className="text-left leading-tight">
           <span className="block text-xs font-bold text-slate-900 flex items-center gap-1">
-            AI Math Bot <Sparkles size={11} className="text-[#7c6dfa]" />
+            Math Empire AI <Sparkles size={11} className="text-[#7c6dfa]" />
           </span>
-          <span className="block text-[10px] text-slate-500">Ask · Photo · Video</span>
+          <span className="block text-[10px] text-slate-600">
+            {isPublic ? "Courses · Admission" : "Free Math Solver"}
+          </span>
         </span>
       </button>
 
@@ -66,7 +71,7 @@ export default function MathBot3DWidget({ isPublic = true }) {
         >
           <div className="flex items-center justify-between px-1">
             <span className="text-xs font-bold uppercase tracking-wider text-[#7c6dfa] flex items-center gap-1.5">
-              <MessageSquare size={13} /> Math Empire 3D AI Bot
+              <MessageSquare size={13} /> {isPublic ? "Math Empire 3D Assistant" : "Free AI Math Solver"}
             </span>
             <button
               type="button"

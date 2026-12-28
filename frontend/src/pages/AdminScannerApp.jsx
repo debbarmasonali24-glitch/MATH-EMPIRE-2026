@@ -142,7 +142,7 @@ export default function AdminScannerApp() {
         </div>
       </header>
       <main className="p-4 max-w-5xl mx-auto">
-        <AdminQRHub />
+        <AdminQRHub initialTab="scanner" />
       </main>
     </div>
   );

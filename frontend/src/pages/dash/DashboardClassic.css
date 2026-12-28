@@ -83,6 +83,27 @@
   border-color: #e2e8f0 !important;
 }
 
+.me-dashboard .text-amber-100,
+.me-dashboard .text-amber-200,
+.me-dashboard .text-amber-300,
+.me-dashboard .text-yellow-100,
+.me-dashboard .text-yellow-200,
+.me-dashboard .text-yellow-300,
+.me-dashboard .text-yellow-400 {
+  color: #78350f !important;
+}
+
+.me-dashboard .text-red-200,
+.me-dashboard .text-red-300 {
+  color: #b91c1c !important;
+}
+
+.me-dashboard .text-emerald-300,
+.me-dashboard .text-emerald-400,
+.me-dashboard .text-green-400 {
+  color: #047857 !important;
+}
+
 /* Preserve white text inside intentional dark/teal/violet feature cards */
 .me-dashboard .me-edu-violet,
 .me-dashboard .me-edu-violet *,

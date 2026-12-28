@@ -42,41 +42,8 @@ const useGet = (url) => {
   return [d, load];
 };
 
-function Profile() {
-  const [p, reloadProfile] = useGet("/my/profile");
-  const { setUser, refresh } = useAuth();
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-
-  const onPhotoChange = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select an image file (JPG, PNG, WEBP, or GIF).");
-      return;
-    }
-    if (file.size > 60 * 1024 * 1024) {
-      toast.error("Photo must be 60 MB or smaller.");
-      return;
-    }
-    setUploadingPhoto(true);
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const { data } = await api.post("/my/photo", fd);
-      if (typeof setUser === "function") {
-        setUser((prev) => (prev ? { ...prev, photo: data.photo } : prev));
-      } else if (typeof refresh === "function") {
-        await refresh();
-      }
-      toast.success("Profile photo uploaded and linked to your Scorecards!");
-      reloadProfile();
-    } catch (er) {
-      toast.error(errMsg(er));
-    } finally {
-      setUploadingPhoto(false);
-    }
-  };
+function Profile({ reloadKey = 0 }) {
+  const [p, reloadProfile] = useGet(`/my/profile?_r=${reloadKey}`);
 
   if (!p || Array.isArray(p)) return <Loading />;
   const u = p.user;
@@ -96,58 +63,68 @@ function Profile() {
   ];
   return (
     <div className="space-y-6">
-      <Panel className="p-5 flex flex-wrap items-center justify-between gap-4" data-testid="student-photo-card">
-        <div className="flex items-center gap-4">
-          {u.photo ? (
-            <img
-              src={fileUrl(u.photo)}
-              alt={u.name}
-              className="w-20 h-20 rounded-full object-cover border-2 border-[#D4AF37]"
-              data-testid="student-profile-photo"
-            />
-          ) : (
-            <div className="w-20 h-20 rounded-full bg-[#1C2541] border-2 border-[#D4AF37]/60 flex items-center justify-center font-display text-3xl text-[#D4AF37]">
-              {(u.name || "S").slice(0, 1).toUpperCase()}
-            </div>
-          )}
-          <div>
-            <p className="font-display text-xl font-semibold">{u.name}</p>
-            <p className="text-xs text-[#64748b] font-mono-me">{u.student_id || "Student"}</p>
-            <p className="text-xs text-[#475569] mt-1">
-              Upload your face photo (max 60 MB). It automatically appears on your Course Scorecards.
-            </p>
-          </div>
-        </div>
-        <label className={`${btn} cursor-pointer ${uploadingPhoto ? "opacity-60 pointer-events-none" : ""}`} data-testid="upload-student-photo-btn">
-          <Camera size={16} />
-          {uploadingPhoto ? "Uploading…" : u.photo ? "Change Photo" : "Upload Photo (max 60 MB)"}
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={onPhotoChange} />
-        </label>
-      </Panel>
       {approval === "PENDING" && (
-        <div className="p-5 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-200" data-testid="student-pending-banner">
-          <p className="font-semibold text-base">Your application is under review. Please wait for administrator approval.</p>
-          <p className="text-xs text-amber-100/80 mt-1">Before approval, academic resources (study materials, question papers, classroom videos, tests, and results) are restricted.</p>
+        <div
+          className="p-5 rounded-2xl border-2 border-amber-400 bg-amber-50 text-amber-950 shadow-2xs"
+          data-testid="student-pending-banner"
+        >
+          <p className="font-bold text-base text-amber-950">
+            Your application is under review. Please wait for administrator approval.
+          </p>
+          <p className="text-xs font-medium text-amber-900 mt-1.5">
+            Before approval, academic resources (study materials, question papers, classroom videos, tests, and results) are restricted. Free AI Math Bot, Schedule, Fees &amp; Face Lock remain open below.
+          </p>
         </div>
       )}
       {approval === "REJECTED" && (
-        <div className="p-5 rounded-md border border-red-500/40 bg-red-500/10 text-red-200" data-testid="student-rejected-banner">
-          <p className="font-semibold text-base">Application Rejected</p>
-          <p className="text-sm mt-1">{remarks || "Your application was not approved at this time. Please contact the institute for further information."}</p>
+        <div
+          className="p-5 rounded-2xl border-2 border-red-400 bg-red-50 text-red-950 shadow-2xs"
+          data-testid="student-rejected-banner"
+        >
+          <p className="font-bold text-base text-red-900">Application Rejected</p>
+          <p className="text-sm text-red-800 mt-1">
+            {remarks || "Your application was not approved at this time. Please contact the institute for further information."}
+          </p>
         </div>
       )}
       <div className="grid lg:grid-cols-[1.3fr_1fr] gap-6">
-        <Panel className="p-6"><p className="font-display text-2xl mb-4">Student profile</p>
-          {rows.map(([l, v]) => <p key={l} className="py-2 border-b border-[#2a3558]/60 text-sm flex justify-between gap-4"><span className="text-[#9AA3B8]">{l}</span><span data-testid={`profile-${l.toLowerCase().replace(/\s/g, "-")}`}>{v || "—"}</span></p>)}</Panel>
+        <Panel className="p-6">
+          <p className="font-display text-2xl font-bold text-[#0f172a] mb-4">About &amp; Details</p>
+          {rows.map(([l, v]) => (
+            <p key={l} className="py-2.5 border-b border-slate-100 last:border-0 text-sm flex justify-between gap-4">
+              <span className="text-slate-500 font-medium">{l}</span>
+              <span className="text-[#0f172a] font-semibold text-right" data-testid={`profile-${l.toLowerCase().replace(/\s/g, "-")}`}>{v || "—"}</span>
+            </p>
+          ))}
+        </Panel>
         <div className="space-y-6">
-          <Panel className="p-6"><p className="font-display text-2xl mb-3">Teachers</p>
-            <p className="text-sm">Dr. Subrata Saha <span className="text-[#9AA3B8]">· Founder & Mathematics</span></p>
-            {p.teachers.map((t) => <p key={t.support_alias + t.name} className="text-sm mt-1">{t.name} <span className="font-mono-me text-xs text-[#9AA3B8]">{t.support_alias}</span></p>)}</Panel>
-          {p.application && <Panel className="p-6"><p className="font-display text-2xl mb-3">Admission information</p>
-            <p className="text-sm">Application <span className="font-mono-me text-[#D4AF37]">{p.application.application_id}</span> · <Badge tone={statusTone(p.application.status)}>{p.application.status}</Badge></p>
-            <p className="text-xs text-[#9AA3B8] mt-2">Course: {p.application.course_title || p.course?.title || "—"}</p>
-            <p className="text-xs text-[#9AA3B8] mt-1">Submitted {fmtDate(p.application.created_at)}{p.application.decided_at && ` · decided ${fmtDate(p.application.decided_at)}`}</p>
-            {remarks && <p className="text-xs text-[#E8E6DA] mt-2">Remarks: {remarks}</p>}</Panel>}
+          <Panel className="p-6">
+            <p className="font-display text-2xl font-bold text-[#0f172a] mb-3">Faculty</p>
+            <p className="text-sm font-medium text-[#0f172a]">
+              Dr. Subrata Saha <span className="text-slate-500 font-normal">· Founder &amp; Mathematics</span>
+            </p>
+            {p.teachers.map((t) => (
+              <p key={t.support_alias + t.name} className="text-sm text-[#0f172a] mt-1.5">
+                {t.name} <span className="font-mono-me text-xs text-slate-500">{t.support_alias}</span>
+              </p>
+            ))}
+          </Panel>
+          {p.application && (
+            <Panel className="p-6">
+              <p className="font-display text-2xl font-bold text-[#0f172a] mb-3">Admission information</p>
+              <p className="text-sm text-[#0f172a]">
+                Application <span className="font-mono-me font-bold text-[#5b47e0]">{p.application.application_id}</span> ·{" "}
+                <Badge tone={statusTone(p.application.status)}>{p.application.status}</Badge>
+              </p>
+              <p className="text-xs text-slate-600 mt-2">
+                Course: {p.application.course_title || p.course?.title || "—"}
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                Submitted {fmtDate(p.application.created_at)}{p.application.decided_at && ` · decided ${fmtDate(p.application.decided_at)}`}
+              </p>
+              {remarks && <p className="text-xs text-slate-800 mt-2 font-medium">Remarks: {remarks}</p>}
+            </Panel>
+          )}
         </div>
       </div>
     </div>
@@ -253,30 +230,30 @@ const totalMaximum = r.reduce(
   };
 
   const statusStyle = (status) => {
-    if (status === "correct") return "text-green-400";
-    if (status === "partial") return "text-yellow-400";
-    if (status === "incorrect") return "text-red-400";
-    return "text-[#9AA3B8]";
+    if (status === "correct") return "text-emerald-700";
+    if (status === "partial") return "text-amber-700";
+    if (status === "incorrect") return "text-red-600";
+    return "text-slate-500";
   };
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Panel className="p-4">
-          <p className="text-xs text-[#9AA3B8]">Tests Published</p>
-          <p className="text-2xl font-bold text-[#FFFFF0] mt-1">{totalTests}</p>
+          <p className="text-xs text-slate-500 font-medium">Tests Published</p>
+          <p className="text-2xl font-bold text-[#0f172a] mt-1">{totalTests}</p>
         </Panel>
         <Panel className="p-4">
-          <p className="text-xs text-[#9AA3B8]">Total Marks</p>
-          <p className="text-2xl font-bold text-[#D4AF37] mt-1">{totalObtained} / {totalMaximum}</p>
+          <p className="text-xs text-slate-500 font-medium">Total Marks</p>
+          <p className="text-2xl font-bold text-[#5b47e0] mt-1">{totalObtained} / {totalMaximum}</p>
         </Panel>
         <Panel className="p-4">
-          <p className="text-xs text-[#9AA3B8]">Average Score</p>
-          <p className="text-2xl font-bold text-[#FFFFF0] mt-1">{averagePercentage}%</p>
+          <p className="text-xs text-slate-500 font-medium">Average Score</p>
+          <p className="text-2xl font-bold text-[#0f172a] mt-1">{averagePercentage}%</p>
         </Panel>
         <Panel className="p-4">
-          <p className="text-xs text-[#9AA3B8]">Highest Score</p>
-          <p className="text-2xl font-bold text-emerald-400 mt-1">{highestPercentage}%</p>
+          <p className="text-xs text-slate-500 font-medium">Highest Score</p>
+          <p className="text-2xl font-bold text-emerald-700 mt-1">{highestPercentage}%</p>
         </Panel>
       </div>
       {r.map((s) => {
@@ -292,10 +269,10 @@ const totalMaximum = r.reduce(
             <div className="p-5">
               <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
-                  <h3 className="font-display text-xl text-[#FFFFF0]">
+                  <h3 className="font-display text-xl font-bold text-[#0f172a]">
                     {s.test_title}
                   </h3>
-                  <p className="text-xs text-[#9AA3B8] mt-1">
+                  <p className="text-xs text-slate-500 mt-1">
                     Published examination result
                   </p>
                 </div>
@@ -306,23 +283,23 @@ const totalMaximum = r.reduce(
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-5">
-                <div className="bg-[#0B132B] rounded-md p-3">
-                  <p className="text-xs text-[#9AA3B8]">Marks obtained</p>
-                  <p className="text-xl font-bold text-[#D4AF37]">
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3">
+                  <p className="text-xs text-slate-500">Marks obtained</p>
+                  <p className="text-xl font-bold text-[#5b47e0]">
                     {s.score ?? "—"} / {s.total}
                   </p>
                 </div>
 
-                <div className="bg-[#0B132B] rounded-md p-3">
-                  <p className="text-xs text-[#9AA3B8]">Percentage</p>
-                  <p className="text-xl font-bold text-white">
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3">
+                  <p className="text-xs text-slate-500">Percentage</p>
+                  <p className="text-xl font-bold text-[#0f172a]">
                     {percentage}%
                   </p>
                 </div>
 
-                <div className="bg-[#0B132B] rounded-md p-3 col-span-2 sm:col-span-1">
-                  <p className="text-xs text-[#9AA3B8]">Questions</p>
-                  <p className="text-xl font-bold text-white">
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 col-span-2 sm:col-span-1">
+                  <p className="text-xs text-slate-500">Questions</p>
+                  <p className="text-xl font-bold text-[#0f172a]">
                     {questions.length}
                   </p>
                 </div>
@@ -333,32 +310,32 @@ const totalMaximum = r.reduce(
                 onClick={() =>
                   setExpanded((old) => ({ ...old, [s.id]: !old[s.id] }))
                 }
-                className="mt-5 w-full text-sm text-[#D4AF37] border border-[#D4AF37]/40 rounded-md p-3 hover:bg-[#D4AF37]/10"
+                className="mt-5 w-full text-sm font-semibold text-[#5b47e0] border border-[#7c6dfa]/40 rounded-2xl p-3 hover:bg-[#f5f3ff]"
               >
                 {isOpen ? "Hide question-wise review ▲" : "View question-wise review ▼"}
               </button>
             </div>
 
             {isOpen && (
-              <div className="border-t border-[#2a3558] p-4 space-y-4">
+              <div className="border-t border-slate-200 p-4 space-y-4">
                 {!questions.length ? (
                   <Empty text="Question-wise review is not available." />
                 ) : (
                   questions.map((q, index) => (
                     <div
                       key={q.question_id || index}
-                      className="bg-[#0B132B] border border-[#2a3558] rounded-md p-4"
+                      className="bg-slate-50 border border-slate-200 rounded-2xl p-4"
                     >
                       <div className="flex flex-wrap justify-between gap-2">
-                        <p className="text-sm font-semibold">
+                        <p className="text-sm font-semibold text-[#0f172a]">
                           Question {index + 1}
                         </p>
-                        <span className={`text-xs font-semibold uppercase ${statusStyle(q.status)}`}>
+                        <span className={`text-xs font-bold uppercase ${statusStyle(q.status)}`}>
                           {q.status || "Reviewed"}
                         </span>
                       </div>
 
-                      <div className="text-sm mt-3 text-white whitespace-pre-wrap">
+                      <div className="text-sm mt-3 text-[#0f172a] whitespace-pre-wrap">
                         <MathText text={q.question} />
                       </div>
 
@@ -367,7 +344,7 @@ const totalMaximum = r.reduce(
                           {q.options.map((option, i) => (
                             <p
                               key={i}
-                              className="text-xs text-[#9AA3B8] bg-[#1C2541] p-2 rounded"
+                              className="text-xs text-slate-700 bg-white border border-slate-200 p-2 rounded-lg"
                             >
                               {String.fromCharCode(65 + i)}. <MathText text={option} />
                             </p>
@@ -377,29 +354,29 @@ const totalMaximum = r.reduce(
 
                       <div className="mt-4 space-y-3 text-sm">
                         <div>
-                          <p className="text-xs text-[#9AA3B8] mb-1">
+                          <p className="text-xs text-slate-500 mb-1">
                             Your answer
                           </p>
-                          <p className="text-white whitespace-pre-wrap">
+                          <p className="text-[#0f172a] font-medium whitespace-pre-wrap">
                             {formatAnswer(q.student_answer, q.type, q.options)}
                           </p>
                         </div>
 
                         <div>
-                          <p className="text-xs text-[#9AA3B8] mb-1">
+                          <p className="text-xs text-slate-500 mb-1">
                             Correct answer
                           </p>
-                          <p className="text-green-400 whitespace-pre-wrap">
+                          <p className="text-emerald-700 font-semibold whitespace-pre-wrap">
                             {formatAnswer(q.correct_answer, q.type, q.options)}
                           </p>
                         </div>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-[#2a3558] flex justify-between text-sm">
-                        <span className="text-[#9AA3B8]">
+                      <div className="mt-4 pt-3 border-t border-slate-200 flex justify-between text-sm">
+                        <span className="text-slate-500">
                           Marks awarded
                         </span>
-                        <b className="text-[#D4AF37]">
+                        <b className="text-[#5b47e0]">
                           {q.awarded_marks ?? 0} / {q.marks ?? 0}
                         </b>
                       </div>
@@ -864,16 +841,51 @@ function LiveNotificationWatcher() {
 }
 
 export default function StudentPanel() {
-  const { user, logout } = useAuth();
+  const { user, logout, setUser, refresh } = useAuth();
   const approval = (user.approval_status || "APPROVED").toUpperCase();
   const isApproved = approval === "APPROVED";
   const [tab, setTab] = useState("profile");
   const [open, setOpen] = useState(false);
   const [showFacePrompt, setShowFacePrompt] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [localPhoto, setLocalPhoto] = useState("");
+  const [profileReloadKey, setProfileReloadKey] = useState(0);
   const [notifPerm, setNotifPerm] = useState(
     typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported"
   );
   const [notes, loadNotes] = useGet("/notifications");
+
+  const onPhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file (JPG, PNG, WEBP, or GIF).");
+      return;
+    }
+    if (file.size > 60 * 1024 * 1024) {
+      toast.error("Photo must be 60 MB or smaller.");
+      return;
+    }
+    setUploadingPhoto(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const { data } = await api.post("/my/photo", fd);
+      setLocalPhoto(data.photo || "");
+      if (typeof setUser === "function") {
+        setUser((prev) => (prev ? { ...prev, photo: data.photo } : prev));
+      } else if (typeof refresh === "function") {
+        await refresh();
+      }
+      setProfileReloadKey((k) => k + 1);
+      toast.success("Profile photo uploaded and synced to your Scorecards!");
+    } catch (er) {
+      toast.error(errMsg(er));
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
 
   useEffect(() => {
     if (!user || sessionStorage.getItem("me_face_prompt_dismissed") === "1") return;
@@ -930,11 +942,38 @@ export default function StudentPanel() {
     </Panel>
   );
 
+  const photoPath = localPhoto || user.photo || (user.photo_file_id ? `/api/files/${user.photo_file_id}` : "");
+
+  const quickActions = isApproved
+    ? [
+        ["timetable", "My Schedule", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+        ["scorecards", "Scorecards", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+        ["materials", "Study Notes", "me-pill-mint bg-[#bbf7d0] hover:bg-[#86efac]"],
+        ["papers", "Question Papers", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+        ["videos", "Class Videos", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+        ["tests", "Online Tests", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+        ["results", "My Results", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+        ["ai-bot", "Free AI Math Bot", "me-pill-violet bg-[#ede9fe] hover:bg-[#ddd6fe]"],
+        ["fees", "Fees & QR", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+        ["messages", "Messages", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+        ["face", "Face Lock", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+        ["app", "Student APK", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+      ]
+    : [
+        ["timetable", "My Schedule", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+        ["ai-bot", "Free AI Math Bot", "me-pill-violet bg-[#ede9fe] hover:bg-[#ddd6fe]"],
+        ["fees", "Fee Payment & QR", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+        ["face", "Face Lock", "me-pill-mint bg-[#bbf7d0] hover:bg-[#86efac]"],
+        ["app", "Student APK", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+        ["notifications", "Notifications", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+        ["password", "Change Password", "bg-[#f1f5f9] hover:bg-[#ede9fe]"],
+      ];
+
   const profileHero = (
-    <div className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm">
-      <div className="me-hero-violet bg-gradient-to-r from-[#7c6dfa] via-[#6d5ce8] to-[#8b7cff] px-6 pt-5 pb-12 text-white flex items-center justify-between gap-3">
+    <div className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm" data-testid="student-photo-card">
+      <div className="me-hero-violet bg-gradient-to-r from-[#7c6dfa] via-[#6d5ce8] to-[#8b7cff] px-6 pt-5 pb-14 text-white flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-white/80 font-semibold">Student Portal</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-white/85 font-semibold">Student Portal</p>
           <h2 className="font-display text-xl sm:text-2xl font-bold text-white mt-0.5">My profile</h2>
         </div>
         <div className="flex items-center gap-2">
@@ -956,55 +995,72 @@ export default function StudentPanel() {
             onClick={() => setTab("ai-bot")}
             className="px-3.5 py-2 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur text-xs font-semibold text-white"
           >
-            3D AI Bot
+            3D AI Math Bot
           </button>
         </div>
       </div>
-      <div className="px-6 pb-6 -mt-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="flex items-end gap-4">
-          {user.photo_file_id ? (
-            <img
-              src={fileUrl(`/api/files/${user.photo_file_id}`)}
-              alt={user.name}
-              className="w-20 h-20 rounded-2xl object-cover border-4 border-white shadow-md bg-white"
-            />
-          ) : (
-            <div className="w-20 h-20 rounded-2xl border-4 border-white shadow-md bg-gradient-to-br from-[#ede9fe] to-[#d1fae5] flex items-center justify-center font-display text-2xl font-bold text-[#5b47e0]">
-              {(user.name || "S").charAt(0).toUpperCase()}
+
+      {/* Unified Modern Screen-3 Profile Photo + Details + Quick Actions */}
+      <div className="px-5 sm:px-6 pb-6 -mt-10 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="flex items-end gap-4">
+            <div className="relative shrink-0">
+              {photoPath ? (
+                <img
+                  src={fileUrl(photoPath)}
+                  alt={user.name}
+                  className="w-24 h-24 rounded-2xl object-cover border-4 border-white shadow-lg bg-white"
+                  data-testid="student-profile-photo"
+                />
+              ) : (
+                <div className="w-24 h-24 rounded-2xl border-4 border-white shadow-lg bg-gradient-to-br from-[#ede9fe] to-[#d1fae5] flex items-center justify-center font-display text-3xl font-bold text-[#5b47e0]">
+                  {(user.name || "S").charAt(0).toUpperCase()}
+                </div>
+              )}
+              <label
+                className={`me-hero-photo-btn absolute -bottom-2 -right-2 inline-flex items-center gap-1 rounded-full bg-[#7c6dfa] hover:bg-[#5b47e0] text-white px-2.5 py-1 text-[11px] font-semibold shadow-md border-2 border-white cursor-pointer ${
+                  uploadingPhoto ? "opacity-60 pointer-events-none" : ""
+                }`}
+                title="Upload Profile Photo (max 60 MB)"
+                data-testid="upload-student-photo-btn"
+              >
+                <Camera size={12} />
+                {uploadingPhoto ? "…" : photoPath ? "Edit" : "Upload"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  className="hidden"
+                  onChange={onPhotoChange}
+                />
+              </label>
             </div>
-          )}
-          <div className="pb-1">
-            <h3 className="font-display text-xl sm:text-2xl font-bold text-[#0f172a] leading-tight">{user.name}</h3>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              {user.student_id || "ME-STU"} · {user.course_title || user.class_level || "Mathematics"} ·{" "}
-              <span className={isApproved ? "text-emerald-600 font-semibold" : "text-amber-600 font-semibold"}>
-                {approval}
-              </span>
-            </p>
+            <div className="pb-1">
+              <h3 className="font-display text-xl sm:text-2xl font-bold text-[#0f172a] leading-tight">{user.name}</h3>
+              <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+                {user.student_id || "ME-STU"} · {user.course_title || user.class_level || "Mathematics"} ·{" "}
+                <span className={isApproved ? "text-emerald-700 font-bold" : "text-amber-800 font-bold"}>
+                  {approval}
+                </span>
+              </p>
+              <p className="text-[11px] text-slate-500 mt-1">
+                Profile photo (max 60 MB) syncs automatically with your Course Scorecards.
+              </p>
+            </div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setTab("timetable")}
-            className="me-hero-pill rounded-full bg-[#f1f5f9] hover:bg-[#ede9fe] hover:text-[#5b47e0] px-4 py-2 text-xs font-semibold text-[#1e293b] transition-colors"
-          >
-            My Schedule
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab(isApproved ? "scorecards" : "fees")}
-            className="me-hero-pill rounded-full bg-[#f1f5f9] hover:bg-[#ede9fe] hover:text-[#5b47e0] px-4 py-2 text-xs font-semibold text-[#1e293b] transition-colors"
-          >
-            {isApproved ? "Scorecards" : "Fee Payment"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab(isApproved ? "materials" : "face")}
-            className="me-hero-pill rounded-full bg-[#bbf7d0] hover:bg-[#86efac] px-4 py-2 text-xs font-semibold text-[#065f46] transition-colors"
-          >
-            {isApproved ? "Study Notes" : "Face Lock"}
-          </button>
+
+        {/* Rich Quick Options Strip */}
+        <div className="flex flex-wrap gap-2 pt-1">
+          {quickActions.map(([key, label, cls]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className={`me-hero-pill rounded-full px-4 py-2 text-xs font-semibold transition-colors ${cls}`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
     </div>
@@ -1014,7 +1070,7 @@ export default function StudentPanel() {
     profile: (
       <div className="space-y-4">
         {profileHero}
-        <Profile />
+        <Profile reloadKey={profileReloadKey} />
       </div>
     ),
     "ai-bot": <MathAiBot />,
@@ -1146,15 +1202,24 @@ export default function StudentPanel() {
                     onClick={() => setTab(k)}
                     aria-label={l}
                     title={l}
-                    className={`h-11 px-4 rounded-full flex items-center justify-center gap-2 text-xs font-semibold transition-all ${
+                    className={`h-11 px-3.5 rounded-full flex items-center justify-center gap-1.5 text-xs font-semibold transition-all ${
                       active ? "is-active bg-white text-[#18181b] shadow-sm" : "text-white/75 hover:text-white"
                     }`}
                   >
                     <Icon size={18} />
-                    {active && <span className="max-w-[78px] truncate">{l.split(" ")[0]}</span>}
+                    {active && <span className="max-w-[70px] truncate">{l.split(" ")[0]}</span>}
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => setOpen(true)}
+                aria-label="More options"
+                title="All Sections"
+                className="h-11 w-11 rounded-full flex items-center justify-center text-white/80 hover:text-white transition-colors"
+              >
+                <Menu size={18} />
+              </button>
             </nav>
           </div>
         )}

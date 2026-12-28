@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
-import { QrCode, Phone, MessageCircle, Send, Fingerprint, Search, Bell, ShieldCheck, Users, X } from "lucide-react";
+import { QrCode, Phone, MessageCircle, Fingerprint, Search, Bell, ShieldCheck, Users, X, Camera } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, waLink } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -7,10 +7,12 @@ import { verifyAdminBiometric } from "../../lib/biometric";
 import { PageTitle, Panel, Loading, inp, btn } from "../../components/dash/ui";
 import { NotificationList } from "./NotificationsPage";
 import FaceId3DOverlay from "../../components/FaceId3DOverlay";
+import QrCameraScanner from "../../components/QrCameraScanner";
 
-export default function AdminQRHub() {
+export default function AdminQRHub({ initialTab = "directory" }) {
   const { user, refresh } = useAuth();
-  const [tab, setTab] = useState("directory"); // directory | scanner | notifications
+  const [tab, setTab] = useState(initialTab); // directory | scanner | notifications
+  const [showCamera, setShowCamera] = useState(initialTab === "scanner");
   const [users, setUsers] = useState(null);
   const [filter, setFilter] = useState("all"); // all | student | staff
   const [query, setQuery] = useState("");
@@ -238,38 +240,69 @@ export default function AdminQRHub() {
       )}
 
       {tab === "scanner" && (
-        <Panel className="p-6 max-w-lg space-y-4">
-          <h3 className="font-display text-xl font-bold flex items-center gap-2"><QrCode size={20} className="text-[#0f766e]" /> Scan QR &amp; Enter With Fingerprint</h3>
-          <form onSubmit={enterAccount} className="space-y-3.5">
-            <label className="block text-xs font-semibold text-slate-700">
-              Scanned QR Code / Student ID / Email
-              <input className={`${inp} mt-1 font-mono-me`} value={scannedId} onChange={(e) => setScannedId(e.target.value)} placeholder="ME-QR:ME-STU-2026-..." required />
-            </label>
-            <button
-              type="button"
-              onClick={verifyFingerprint}
-              className={`w-full py-2.5 rounded-lg border text-sm font-semibold flex items-center justify-center gap-2 ${
-                fpOk ? "bg-emerald-50 border-emerald-300 text-emerald-800" : "bg-slate-50 border-slate-300 text-slate-800 hover:bg-slate-100"
-              }`}
-            >
-              {fpOk ? <ShieldCheck size={16} /> : <Fingerprint size={16} />}
-              {fpOk ? "Fingerprint / Biometric Verified" : "Scan Fingerprint / Biometric"}
-            </button>
-            {!fpOk ? (
-              <label className="block text-xs font-semibold text-slate-700">
-                Master Code (only needed if fingerprint is not verified)
-                <input type="password" className={`${inp} mt-1`} value={masterCode} onChange={(e) => setMasterCode(e.target.value)} placeholder="Enter Master Code" />
-              </label>
+        <div className="grid lg:grid-cols-2 gap-6 items-start">
+          <div className="space-y-4">
+            {showCamera ? (
+              <QrCameraScanner
+                autoStart
+                onScan={(code) => {
+                  setScannedId(code);
+                  setShowCamera(false);
+                }}
+                onClose={() => setShowCamera(false)}
+              />
             ) : (
-              <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 font-medium">
-                Fingerprint verified — no Master Code required! Tap below to enter.
-              </p>
+              <Panel className="p-6 text-center space-y-3">
+                <Camera size={36} className="mx-auto text-[#0f9d8a]" />
+                <h3 className="font-display text-lg font-bold text-[#0f172a]">Camera QR Scan Tool</h3>
+                <p className="text-xs text-slate-600">
+                  Scan any student or staff QR pass directly with your phone/webcam camera, or upload a QR screenshot.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowCamera(true)}
+                  className={`${btn} mx-auto`}
+                  data-testid="open-qr-camera-btn"
+                >
+                  <Camera size={15} /> Open Live Camera QR Scanner
+                </button>
+              </Panel>
             )}
-            <button type="submit" disabled={busy} className={`${btn} w-full justify-center`}>
-              {busy ? "Entering…" : "Verify & Enter Account"}
-            </button>
-          </form>
-        </Panel>
+          </div>
+
+          <Panel className="p-6 space-y-4">
+            <h3 className="font-display text-xl font-bold flex items-center gap-2"><QrCode size={20} className="text-[#0f766e]" /> Verify QR &amp; Enter Account</h3>
+            <form onSubmit={enterAccount} className="space-y-3.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                Scanned QR Code / Student ID / Email
+                <input className={`${inp} mt-1 font-mono-me`} value={scannedId} onChange={(e) => setScannedId(e.target.value)} placeholder="ME-QR:ME-STU-2026-..." required />
+              </label>
+              <button
+                type="button"
+                onClick={verifyFingerprint}
+                className={`w-full py-2.5 rounded-lg border text-sm font-semibold flex items-center justify-center gap-2 ${
+                  fpOk ? "bg-emerald-50 border-emerald-300 text-emerald-800" : "bg-slate-50 border-slate-300 text-slate-800 hover:bg-slate-100"
+                }`}
+              >
+                {fpOk ? <ShieldCheck size={16} /> : <Fingerprint size={16} />}
+                {fpOk ? "Fingerprint / Biometric Verified" : "Scan Phone Fingerprint"}
+              </button>
+              {!fpOk ? (
+                <label className="block text-xs font-semibold text-slate-700">
+                  Master Code (only needed if fingerprint is not verified)
+                  <input type="password" className={`${inp} mt-1`} value={masterCode} onChange={(e) => setMasterCode(e.target.value)} placeholder="Enter Master Code" />
+                </label>
+              ) : (
+                <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 font-medium">
+                  Fingerprint verified — no Master Code required! Tap below to enter.
+                </p>
+              )}
+              <button type="submit" disabled={busy} className={`${btn} w-full justify-center`}>
+                {busy ? "Entering…" : "Verify & Enter Account"}
+              </button>
+            </form>
+          </Panel>
+        </div>
       )}
 
       {tab === "notifications" && (
