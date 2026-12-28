@@ -11,11 +11,13 @@ import {
   Trash2,
   Search,
   CalendarHeart,
+  CreditCard,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, fileUrl, fmtDate } from "../../lib/api";
-import { PageTitle, Panel, Loading, Empty, inp, btn, btnGhost } from "../../components/dash/ui";
+import { PageTitle, Panel, Loading, Empty, Modal, inp, btn, btnGhost } from "../../components/dash/ui";
 import FestivalLogo, { FESTIVAL_EVENTS } from "../../components/FestivalLogo";
+import CourseFeesCard from "../../components/CourseFeesCard";
 
 const STATUS_BADGE = {
   VERIFIED: "bg-emerald-100 text-emerald-800 border-emerald-300",
@@ -26,15 +28,29 @@ const STATUS_BADGE = {
 };
 
 export default function PaymentsLedger() {
-  const [tab, setTab] = useState("ledger"); // ledger | settings | facelock | festival
+  const [tab, setTab] = useState("ledger"); // ledger | cards | settings | facelock | festival
   const [ledger, setLedger] = useState(null);
   const [statusFilter, setStatusFilter] = useState("");
   const [query, setQuery] = useState("");
+  const [cardsData, setCardsData] = useState(null);
+  const [cardCourseId, setCardCourseId] = useState("");
+  const [cardQuery, setCardQuery] = useState("");
+  const [markModal, setMarkModal] = useState(null); // { card, month }
+  const [markAmt, setMarkAmt] = useState("");
+  const [markUtr, setMarkUtr] = useState("");
+  const [markNote, setMarkNote] = useState("");
   const [cfg, setCfg] = useState(null);
   const [courses, setCourses] = useState([]);
   const [faceData, setFaceData] = useState(null);
   const [festCfg, setFestCfg] = useState({ mode: "auto", month: 12, custom_wish: "" });
   const [busy, setBusy] = useState(false);
+
+  const loadCards = useCallback((cid = cardCourseId) => {
+    api
+      .get("/payments/course-cards", { params: cid ? { course_id: cid } : {} })
+      .then((r) => setCardsData(r.data))
+      .catch((e) => toast.error(errMsg(e)));
+  }, [cardCourseId]);
 
   const loadLedger = useCallback(() => {
     api
@@ -45,11 +61,37 @@ export default function PaymentsLedger() {
 
   const loadAll = useCallback(() => {
     loadLedger();
+    loadCards();
     api.get("/payments/settings").then((r) => setCfg({ ...r.data, course_fees: r.data?.course_fees || {} })).catch(() => {});
     api.get("/content/courses").then((r) => setCourses(r.data || [])).catch(() => {});
     api.get("/face-unlock/admin").then((r) => setFaceData(r.data)).catch(() => {});
     api.get("/festival/settings").then((r) => setFestCfg(r.data)).catch(() => {});
-  }, [loadLedger]);
+  }, [loadLedger, loadCards]);
+
+  const submitMarkMonth = async (e) => {
+    e.preventDefault();
+    if (!markModal) return;
+    setBusy(true);
+    try {
+      await api.post("/payments/mark-month", {
+        student_user_id: markModal.card.student_user_id,
+        month_label: markModal.month.month_label,
+        amount: markAmt ? Number(markAmt) : undefined,
+        utr: markUtr.trim(),
+        note: markNote.trim(),
+      });
+      toast.success(`${markModal.card.student_name} — ${markModal.month.month_label} marked PAID!`);
+      setMarkModal(null);
+      setMarkUtr("");
+      setMarkNote("");
+      loadCards();
+      loadLedger();
+    } catch (er) {
+      toast.error(errMsg(er));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const updateCourseFee = (courseId, field, value) => {
     setCfg((prev) => ({
@@ -180,6 +222,7 @@ export default function PaymentsLedger() {
       <div className="flex flex-wrap gap-2">
         {[
           ["ledger", "AI Accounts Ledger", Sparkles],
+          ["cards", "Course Fees Cards", CreditCard],
           ["settings", "UPI QR & Fee Setup", QrCode],
           ["facelock", "Face Lock Control", ScanFace],
           ["festival", "12-Month Festival Logo", CalendarHeart],
@@ -479,9 +522,92 @@ export default function PaymentsLedger() {
         </div>
       )}
 
+      {tab === "cards" && (
+        <div className="space-y-5" data-testid="staff-course-fees-cards">
+          <Panel className="p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-lg font-bold text-[#0f172a]">Course-Wise Digital Fees Cards</h3>
+                <p className="text-xs text-slate-500">
+                  Every course has its own monthly fee card showing Institute Logo, Director small photo, Student name &amp; number, and all 12 months marked. Tap any unpaid month to mark it paid.
+                </p>
+              </div>
+              <button type="button" onClick={() => loadCards(cardCourseId)} className={btnGhost}>
+                <RefreshCw size={14} /> Refresh Cards
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => { setCardCourseId(""); loadCards(""); }}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                  cardCourseId === "" ? "bg-[#0f9d8a] text-white border-[#0f9d8a]" : "bg-white text-slate-700 border-slate-300"
+                }`}
+              >
+                All Courses
+              </button>
+              {(cardsData?.courses || []).map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => { setCardCourseId(c.id); loadCards(c.id); }}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                    cardCourseId === c.id ? "bg-[#0f9d8a] text-white border-[#0f9d8a]" : "bg-white text-slate-700 border-slate-300"
+                  }`}
+                >
+                  {c.title} (₹{Number(c.fee_schedule?.monthly_fee || 0).toFixed(0)}/mo · {c.student_count})
+                </button>
+              ))}
+            </div>
+
+            <div className="relative max-w-md">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                className={`${inp} pl-9`}
+                placeholder="Search student name, phone number, or Student ID…"
+                value={cardQuery}
+                onChange={(e) => setCardQuery(e.target.value)}
+              />
+            </div>
+          </Panel>
+
+          {!cardsData ? (
+            <Loading />
+          ) : (() => {
+            const q = cardQuery.trim().toLowerCase();
+            const filteredCards = (cardsData.cards || []).filter((c) =>
+              !q ||
+              [c.student_name, c.student_id, c.student_phone, c.parent_name, c.course_title]
+                .filter(Boolean)
+                .some((v) => String(v).toLowerCase().includes(q))
+            );
+            if (!filteredCards.length) {
+              return <Panel className="p-6"><Empty text="No enrolled students found for this course filter." /></Panel>;
+            }
+            return (
+              <div className="space-y-5">
+                {filteredCards.map((card) => (
+                  <CourseFeesCard
+                    key={`${card.student_user_id}-${card.course_id}`}
+                    card={card}
+                    onMarkMonthPaid={(cObj, mObj) => {
+                      setMarkModal({ card: cObj, month: mObj });
+                      setMarkAmt(String(cObj.fee_schedule?.monthly_fee || 1200));
+                      setMarkUtr("");
+                      setMarkNote("");
+                    }}
+                  />
+                ))}
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
       {tab === "festival" && (
         <Panel className="p-6 max-w-xl space-y-5">
-          <div className="flex items-center gap-4 p-4 rounded-xl bg-[#0f172a] text-white">
+            <div className="flex items-center gap-4 p-4 rounded-xl bg-[#0f172a] text-white">
             <FestivalLogo src={fileUrl("/brand/logo.png")} className="h-12" showWish />
           </div>
           <form onSubmit={saveFestival} className="space-y-4">
@@ -511,6 +637,57 @@ export default function PaymentsLedger() {
           </form>
         </Panel>
       )}
+
+      <Modal
+        open={Boolean(markModal)}
+        onClose={() => setMarkModal(null)}
+        title={markModal ? `Mark ${markModal.month.month_label} Paid` : "Mark Month Paid"}
+      >
+        {markModal && (
+          <form onSubmit={submitMarkMonth} className="space-y-4">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs space-y-1">
+              <p><b>Student:</b> {markModal.card.student_name} ({markModal.card.student_id})</p>
+              <p><b>Phone:</b> {markModal.card.student_phone || "—"}</p>
+              <p><b>Course:</b> {markModal.card.course_title}</p>
+            </div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Amount (₹)
+              <input
+                type="number"
+                step="0.01"
+                className={`${inp} mt-1`}
+                value={markAmt}
+                onChange={(e) => setMarkAmt(e.target.value)}
+                required
+              />
+            </label>
+            <label className="block text-xs font-semibold text-slate-700">
+              UTR / Cash Receipt No. (optional — auto-generates Cash receipt if empty)
+              <input
+                className={`${inp} mt-1 font-mono-me`}
+                value={markUtr}
+                onChange={(e) => setMarkUtr(e.target.value)}
+                placeholder="Optional UPI UTR or Receipt ID"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-slate-700">
+              Note (optional)
+              <input
+                className={`${inp} mt-1`}
+                value={markNote}
+                onChange={(e) => setMarkNote(e.target.value)}
+                placeholder="Cash received at desk / Verified offline"
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setMarkModal(null)} className={btnGhost}>Cancel</button>
+              <button type="submit" disabled={busy} className={btn}>
+                <CheckCircle2 size={14} /> {busy ? "Saving…" : "Mark Month Paid"}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }

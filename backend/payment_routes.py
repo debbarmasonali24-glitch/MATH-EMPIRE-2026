@@ -425,11 +425,100 @@ class UploadSuccessIn(BaseModel):
     remarks: Optional[str] = ""
 
 
+def _build_course_fees_card(
+    student_doc: dict,
+    course_doc: Optional[dict],
+    fee_schedule: dict,
+    entries: list,
+    year: int,
+) -> dict:
+    """Build 12-month Digital Fees Card data for a student in their registered course."""
+    import calendar as _cal
+
+    month_names = [_cal.month_name[m] for m in range(1, 13)]
+    short_names = [_cal.month_abbr[m] for m in range(1, 13)]
+    course_id = (course_doc or {}).get("id") or student_doc.get("course_id") or ""
+    course_title = (course_doc or {}).get("title") or student_doc.get("course_title") or "Assigned Course"
+
+    relevant = [
+        e for e in entries
+        if (not course_id or not e.get("course_id") or e.get("course_id") == course_id)
+    ]
+
+    months = []
+    paid_count = 0
+    for idx, full_m in enumerate(month_names):
+        short_m = short_names[idx]
+        target_exact = f"{full_m} {year}".lower()
+        target_short = f"{short_m} {year}".lower()
+
+        def _matches_month(e):
+            ml = (e.get("month_label") or "").strip().lower()
+            if not ml:
+                return False
+            if ml in (target_exact, target_short, full_m.lower(), short_m.lower()):
+                return True
+            return full_m.lower() in ml and (str(year) in ml or not any(ch.isdigit() for ch in ml))
+
+        m_entries = [e for e in relevant if _matches_month(e)]
+        verified_e = next((e for e in m_entries if e.get("status") in ("VERIFIED", "TRANSFERRED")), None)
+        pending_e = next((e for e in m_entries if e.get("status") == "PENDING_WALLET"), None)
+
+        chosen = verified_e or pending_e
+        if verified_e:
+            st = "PAID"
+            paid_count += 1
+        elif pending_e:
+            st = "PENDING"
+        else:
+            st = "DUE"
+
+        months.append({
+            "month_num": idx + 1,
+            "month_name": full_m,
+            "short_name": short_m,
+            "month_label": f"{full_m} {year}",
+            "status": st,
+            "amount": float(chosen.get("amount")) if chosen else float(fee_schedule.get("monthly_fee") or 0),
+            "utr": chosen.get("utr", "") if chosen else "",
+            "paid_at": (chosen.get("transferred_at") or chosen.get("reviewed_at") or chosen.get("created_at", "")) if chosen else "",
+            "payer_name": chosen.get("payer_name", "") if chosen else "",
+            "entry_id": chosen.get("id", "") if chosen else "",
+        })
+
+    verified_total = round(
+        sum(float(e.get("amount") or 0) for e in relevant if e.get("status") in ("VERIFIED", "TRANSFERRED")),
+        2,
+    )
+    return {
+        "student_user_id": student_doc.get("id", ""),
+        "student_id": student_doc.get("student_id", ""),
+        "student_name": student_doc.get("name", ""),
+        "student_phone": student_doc.get("phone", ""),
+        "student_photo": student_doc.get("photo", ""),
+        "parent_name": student_doc.get("parent_name", ""),
+        "parent_phone": student_doc.get("parent_phone", ""),
+        "class_level": student_doc.get("class_level", ""),
+        "approval_status": (student_doc.get("approval_status") or "PENDING").upper(),
+        "course_id": course_id,
+        "course_title": course_title,
+        "fee_schedule": fee_schedule,
+        "year": year,
+        "months": months,
+        "months_paid": paid_count,
+        "verified_total": verified_total,
+    }
+
+
 @router.get("/my/payments")
-async def my_payments(user=Depends(get_user)):
+async def my_payments(year: int = 0, user=Depends(get_user)):
     if user.get("role") != "student":
         raise HTTPException(403, "Student account required")
     await run_pending_wallet_checks()
+    target_year = year or datetime.now(timezone.utc).year
+    approval = (user.get("approval_status") or "PENDING").upper()
+    qr_unlocked = approval == "APPROVED"
+
     entries = await db.fee_ledger.find({"student_id": user["id"]}, {"_id": 0}).sort("created_at", -1).to_list(200)
     wallet_pending = await _recompute_student_wallet(user["id"])
     verified_total = round(sum(float(e.get("amount") or 0) for e in entries if e.get("status") in ("VERIFIED", "TRANSFERRED")), 2)
@@ -440,20 +529,43 @@ async def my_payments(user=Depends(get_user)):
     student_course = next((c for c in courses if c["id"] == student_course_id), None)
     course_fee_schedule = _fee_schedule_for_course(settings, student_course_id)
     course_schedules = {c["id"]: _fee_schedule_for_course(settings, c["id"]) for c in courses}
+
+    # Only reveal active payment QR / UPI when Admin has APPROVED the student's application
+    safe_settings = dict(settings)
+    if not qr_unlocked:
+        safe_settings["upi_id"] = ""
+        safe_settings["qr_image_url"] = ""
+
+    fees_card = _build_course_fees_card(user, student_course, course_fee_schedule, entries, target_year)
     return {
+        "approval_status": approval,
+        "qr_unlocked": qr_unlocked,
         "wallet_pending_balance": wallet_pending,
         "verified_paid_total": verified_total,
         "zeroed_total": zeroed_total,
         "student_info": {
+            "id": user.get("id", ""),
             "name": user.get("name", ""),
+            "phone": user.get("phone", ""),
             "parent_name": user.get("parent_name", ""),
+            "parent_phone": user.get("parent_phone", ""),
             "student_id": user.get("student_id", ""),
+            "photo": user.get("photo", ""),
+            "class_level": user.get("class_level", ""),
+            "approval_status": approval,
         },
-        "settings": settings,
+        "director_info": {
+            "name": "Dr. Subrata Saha",
+            "title": "Founder & Director · Math Empire",
+            "photo": "/brand/founder.jpg",
+            "logo": "/brand/logo.png",
+        },
+        "settings": safe_settings,
         "student_course": student_course,
         "courses": courses,
         "course_fee_schedule": course_fee_schedule,
         "course_schedules": course_schedules,
+        "fees_card": fees_card,
         "entries": entries,
     }
 
@@ -462,6 +574,8 @@ async def my_payments(user=Depends(get_user)):
 async def submit_payment(body: PaymentSubmitIn, user=Depends(get_user)):
     if user.get("role") != "student":
         raise HTTPException(403, "Student account required")
+    if (user.get("approval_status") or "PENDING").upper() != "APPROVED":
+        raise HTTPException(403, "Your application is pending administrator approval. Auto course QR payment unlocks after approval.")
     fee_type = body.fee_type.lower().strip()
     if fee_type not in ("admission", "monthly", "course"):
         raise HTTPException(400, "fee_type must be admission, monthly, or course")
@@ -481,9 +595,13 @@ async def submit_payment(body: PaymentSubmitIn, user=Depends(get_user)):
     )
 
     settings = await get_payment_settings()
-    eff_course_id = (body.course_id or user.get("course_id") or "").strip()
+    registered_cid = (user.get("course_id") or "").strip()
+    req_cid = (body.course_id or "").strip()
+    if registered_cid and req_cid and req_cid != registered_cid:
+        raise HTTPException(403, "You can only pay fees for the course you registered for.")
+    eff_course_id = registered_cid or req_cid
     eff_course_title = body.course_title or ""
-    if eff_course_id and not eff_course_title:
+    if eff_course_id:
         c_doc = await db.courses.find_one({"id": eff_course_id}, {"_id": 0, "title": 1})
         if c_doc:
             eff_course_title = c_doc.get("title", "")
@@ -693,6 +811,132 @@ class FestivalSettingsIn(BaseModel):
     mode: str = Field(default="auto")  # auto | override | off
     month: int = Field(default=0, ge=0, le=12)
     custom_wish: str = Field(default="", max_length=120)
+
+
+class MarkMonthPaidIn(BaseModel):
+    student_user_id: str
+    month_label: str
+    amount: Optional[float] = None
+    utr: Optional[str] = ""
+    payer_type: str = "STUDENT"
+    payer_name: Optional[str] = ""
+    note: Optional[str] = ""
+
+
+@router.get("/payments/course-cards")
+async def get_course_fees_cards(course_id: str = "", year: int = 0, user=Depends(staff_only)):
+    """Course-wise Digital Fees Card dashboard across all courses & enrolled students."""
+    if not _can_manage_payments(user):
+        raise HTTPException(403, "No permission")
+    target_year = year or datetime.now(timezone.utc).year
+    settings = await get_payment_settings()
+    courses = await db.courses.find({}, {"_id": 0, "id": 1, "title": 1, "class_level": 1}).sort("order", 1).to_list(150)
+    course_map = {c["id"]: c for c in courses}
+
+    stu_q = {"role": "student", "deleted": {"$ne": True}}
+    if course_id:
+        stu_q["course_id"] = course_id
+    students = await db.users.find(stu_q, {"_id": 0, "password_hash": 0}).sort("student_id", -1).to_list(1000)
+
+    stu_ids = [s["id"] for s in students if s.get("id")]
+    ledger_rows = []
+    if stu_ids:
+        ledger_rows = await db.fee_ledger.find({"student_id": {"$in": stu_ids}}, {"_id": 0}).sort("created_at", -1).to_list(5000)
+
+    by_stu = {}
+    for e in ledger_rows:
+        by_stu.setdefault(e.get("student_id"), []).append(e)
+
+    cards = []
+    for stu in students:
+        cid = stu.get("course_id") or ""
+        c_doc = course_map.get(cid)
+        sched = _fee_schedule_for_course(settings, cid)
+        cards.append(_build_course_fees_card(stu, c_doc, sched, by_stu.get(stu["id"], []), target_year))
+
+    course_summaries = []
+    for c in courses:
+        sched = _fee_schedule_for_course(settings, c["id"])
+        cnt = sum(1 for stu in students if stu.get("course_id") == c["id"])
+        course_summaries.append({
+            **c,
+            "fee_schedule": sched,
+            "student_count": cnt,
+        })
+
+    return {
+        "year": target_year,
+        "director_info": {
+            "name": "Dr. Subrata Saha",
+            "title": "Founder & Director · Math Empire",
+            "photo": "/brand/founder.jpg",
+            "logo": "/brand/logo.png",
+        },
+        "courses": course_summaries,
+        "cards": cards,
+    }
+
+
+@router.post("/payments/mark-month")
+async def mark_month_paid(body: MarkMonthPaidIn, user=Depends(staff_only)):
+    """Mark a specific month as PAID directly on a student's Course Fees Card."""
+    if not _can_manage_payments(user):
+        raise HTTPException(403, "No permission")
+    stu = await db.users.find_one({"id": body.student_user_id, "role": "student", "deleted": {"$ne": True}}, {"_id": 0})
+    if not stu:
+        raise HTTPException(404, "Student not found")
+    cid = stu.get("course_id") or ""
+    c_doc = await db.courses.find_one({"id": cid}, {"_id": 0, "title": 1}) if cid else None
+    settings = await get_payment_settings()
+    sched = _fee_schedule_for_course(settings, cid)
+    amt = float(body.amount) if body.amount not in (None, "") else float(sched.get("monthly_fee") or 1200)
+    utr = (body.utr or "").strip().upper() or f"CASH-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
+    ml = body.month_label.strip()
+    if not ml:
+        raise HTTPException(400, "month_label is required")
+
+    doc = {
+        "id": new_id(),
+        "student_id": stu["id"],
+        "student_code": stu.get("student_id", ""),
+        "student_name": stu.get("name", ""),
+        "student_email": stu.get("email", ""),
+        "payer_type": (body.payer_type or "STUDENT").upper(),
+        "payer_name": (body.payer_name or "").strip() or stu.get("name", ""),
+        "fee_type": "monthly",
+        "course_id": cid,
+        "course_title": (c_doc or {}).get("title", ""),
+        "month_label": ml,
+        "amount": round(amt, 2),
+        "utr": utr,
+        "reported_status": "SUCCESS",
+        "status": "VERIFIED",
+        "screenshot_url": "",
+        "remarks": body.note or f"Marked paid on Course Fees Card by {user.get('name', 'Staff')}",
+        "staff_note": body.note or "",
+        "reviewed_by": user["id"],
+        "reviewed_by_name": user.get("name", ""),
+        "reviewed_at": now(),
+        "pending_since": None,
+        "reminded_12h": False,
+        "reminded_24h": False,
+        "ai_verdict": "STAFF_MARKED_PAID",
+        "ai_confidence": 100,
+        "ai_risk_level": "LOW",
+        "ai_checks": [{"label": "Staff Entry", "ok": True, "detail": f"Recorded by {user.get('name', 'Staff')}"}],
+        "ai_notes": f"Verified on Course Fees Card for {ml} by {user.get('name', 'Staff')}.",
+        "ai_checked_at": now(),
+        "created_at": now(),
+    }
+    await db.fee_ledger.insert_one(dict(doc))
+    await log(user, "mark_fees_card_month", f"{stu.get('student_id')} {ml} ₹{amt}")
+    await notify(
+        [stu["id"]],
+        "fee_card_marked",
+        f"Fees Card Updated: {ml} Paid",
+        f"Your {doc['course_title'] or 'Course'} monthly fee of ₹{amt:.2f} for {ml} has been marked PAID (Ref: {utr}).",
+    )
+    return doc
 
 
 @router.get("/festival/settings")
