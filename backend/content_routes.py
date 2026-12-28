@@ -56,7 +56,15 @@ async def list_content(kind: str, request: Request, course_id: str = "", categor
         q["course_id"] = course_id
     if category:
         q["category"] = category
-    return await db[kind].find(q, {"_id": 0}).sort([("order", 1), ("created_at", -1)]).to_list(limit)
+    rows = await db[kind].find(q, {"_id": 0}).to_list(limit)
+    def _sort_key(item):
+        try:
+            ord_val = int(float(item.get("order"))) if item.get("order") not in (None, "") else 999999
+        except Exception:
+            ord_val = 999999
+        return (ord_val, item.get("created_at") or "")
+    rows.sort(key=_sort_key)
+    return rows
 
 
 @router.post("/content/{kind}")
@@ -65,6 +73,11 @@ async def create_content(kind: str, body: dict, user=Depends(staff_only)):
     if not has(user, perm):
         raise HTTPException(403, "You do not have permission for this action")
     doc = sanitize({k: v for k, v in body.items() if k not in ("id", "_id", "created_at")})
+    if "order" in doc and doc["order"] not in (None, ""):
+        try:
+            doc["order"] = int(float(doc["order"]))
+        except Exception:
+            doc["order"] = 999
     doc.update({"id": new_id(), "created_at": now(), "created_by": user["id"], "created_by_name": user["name"]})
     await db[kind].insert_one(dict(doc))
     if ntype:
@@ -95,6 +108,11 @@ async def update_content(kind: str, item_id: str, body: dict, user=Depends(staff
     if not has(user, perm):
         raise HTTPException(403, "You do not have permission for this action")
     doc = sanitize({k: v for k, v in body.items() if k not in ("id", "_id", "created_at", "created_by")})
+    if "order" in doc and doc["order"] not in (None, ""):
+        try:
+            doc["order"] = int(float(doc["order"]))
+        except Exception:
+            doc["order"] = 999
     doc["updated_at"] = now()
     res = await db[kind].update_one({"id": item_id}, {"$set": doc})
     if not res.matched_count:

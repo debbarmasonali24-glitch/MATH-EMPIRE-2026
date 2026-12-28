@@ -630,7 +630,12 @@ function Collection({ section }) {
     api.get(`/content/${p.source}`).then((r) => setItems(r.data)).catch(() => setItems([]));
   }, [p.source]);
   const cats = [...new Set((items || []).map((i) => i.category).filter(Boolean))];
-  const list = (items || []).filter((i) => !cat || i.category === cat).slice(0, Number(p.limit) || 200);
+  const sortedItems = [...(items || [])].sort((a, b) => {
+    const oa = a.order !== undefined && a.order !== null && a.order !== "" ? Number(a.order) : 999999;
+    const ob = b.order !== undefined && b.order !== null && b.order !== "" ? Number(b.order) : 999999;
+    return oa - ob;
+  });
+  const list = sortedItems.filter((i) => !cat || i.category === cat).slice(0, Number(p.limit) || 200);
   const cols = st.columns || (p.source === "books" ? 2 : p.source === "achievers" ? 4 : p.source === "toppers" ? 3 : 3);
   return (
     <SectionShell section={section}>

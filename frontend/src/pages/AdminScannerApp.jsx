@@ -79,7 +79,6 @@ export default function AdminScannerApp() {
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <Link to="/dashboard" className="text-[11px] font-semibold text-[#2563eb] hover:underline">Full Admin</Link>
           <button type="button" onClick={logout} className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100" title="Sign out">
             <LogOut size={16} />
           </button>

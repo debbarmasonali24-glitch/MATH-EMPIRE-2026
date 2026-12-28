@@ -157,15 +157,14 @@ export default function AppDownloadSection({ settings = {}, compact = false }) {
                 className="me-btn"
                 data-testid="app-apk-download"
               >
-                <Download size={18} /> Download Android APK
+                <Download size={18} /> Download Student APK
               </a>
-              <a
-                href="#/app"
-                className="me-btn me-btn-ghost"
-                data-testid="app-official-page-link"
+              <span
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-slate-300 bg-white text-slate-600 text-sm font-semibold cursor-not-allowed"
+                data-testid="app-google-play-coming-soon"
               >
-                <PlayCircle size={18} /> Open Official App Page
-              </a>
+                <PlayCircle size={18} className="text-[#0f766e]" /> Google Play · Coming Soon
+              </span>
             </div>
             <p className="mt-4 text-xs text-[#64748b]">
               Official direct release from Math Empire — no account needed to download.

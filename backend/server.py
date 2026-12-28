@@ -76,11 +76,11 @@ DEFAULT_COURSES = [
 ]
 
 DEFAULT_TOPPERS = [
-    {"name": "PABITRA", "order": 1},
-    {"name": "SWARANIKA", "order": 2},
-    {"name": "SNEHANGSHU", "order": 3},
-    {"name": "DIKSHA", "order": 4},
-    {"name": "SAHIL", "order": 5},
+    {"name": "PABITRA", "order": 1, "photo": "/toppers/pabitra.jpg", "exam": "Indian Institute of Technology (IIT-BOMBAY)"},
+    {"name": "DIKSHA", "order": 2, "photo": "/toppers/diksha.jpg", "exam": "National Institutes of Technology (NIT)"},
+    {"name": "SWARANIKA", "order": 3, "photo": "/toppers/swaranika.jpg", "exam": "National Institutes of Technology (NIT)"},
+    {"name": "SNEHANGSHU", "order": 4, "photo": "/toppers/snehangshu.jpg", "exam": "Math Empire Topper"},
+    {"name": "SAHIL", "order": 5, "photo": "/toppers/sahil.jpg", "exam": "Math Empire Topper"},
 ]
 
 
@@ -174,22 +174,29 @@ async def seed():
         })
         existing_keys.add(t_key)
 
-    # Ensure the 5 requested toppers exist (with empty photo placeholder so admin uploads real photos)
-    existing_toppers = {_norm_course_key(t.get("name", "")) for t in await db.toppers.find({}, {"_id": 0, "name": 1}).to_list(200)}
+    # Ensure the 5 toppers exist and use permanent static photos (replacing old ephemeral /api/files/ links)
+    existing_topper_docs = await db.toppers.find({}, {"_id": 0}).to_list(200)
+    existing_by_key = {_norm_course_key(t.get("name", "")): t for t in existing_topper_docs}
     for tp in DEFAULT_TOPPERS:
-        if _norm_course_key(tp["name"]) not in existing_toppers:
+        key = _norm_course_key(tp["name"])
+        if key not in existing_by_key:
             await db.toppers.insert_one({
                 "id": new_id(),
                 "name": tp["name"],
-                "photo": "",
+                "photo": tp["photo"],
                 "class_level": "",
-                "exam": "",
+                "exam": tp.get("exam", ""),
                 "rank_marks": "",
                 "achievement": "",
                 "order": tp["order"],
                 "public": True,
                 "created_at": now(),
             })
+        else:
+            ex = existing_by_key[key]
+            cur_photo = (ex.get("photo") or "").strip()
+            if not cur_photo or cur_photo.startswith("/api/files/"):
+                await db.toppers.update_one({"id": ex["id"]}, {"$set": {"photo": tp["photo"]}})
 
 
 async def expire_exam_submissions():
@@ -261,6 +268,15 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def security_headers_middleware(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
+
 @app.on_event("startup")
 async def startup():
     await seed()
@@ -297,6 +313,8 @@ if (FRONTEND_BUILD_DIR / "static").is_dir():
     app.mount("/static", StaticFiles(directory=FRONTEND_BUILD_DIR / "static"), name="frontend-static")
 if (FRONTEND_BUILD_DIR / "brand").is_dir():
     app.mount("/brand", StaticFiles(directory=FRONTEND_BUILD_DIR / "brand"), name="frontend-brand")
+if (FRONTEND_BUILD_DIR / "toppers").is_dir():
+    app.mount("/toppers", StaticFiles(directory=FRONTEND_BUILD_DIR / "toppers"), name="frontend-toppers")
 
 
 @app.get("/{full_path:path}", include_in_schema=False)

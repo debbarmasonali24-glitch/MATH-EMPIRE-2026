@@ -54,9 +54,9 @@ export const CONTENT = {
       t("exam", "Exam name"),
       t("rank_marks", "Rank / Marks"),
       t("achievement", "Achievement details", { type: "textarea" }),
-      t("order", "Display order", { type: "number" }),
+      t("order", "Sequence / Display order (1, 2, 3…)", { type: "number" }),
     ],
-    columns: [t("photo", "", { type: "image" }), t("name", "Name"), t("class_level", "Class"), t("exam", "Exam"), t("rank_marks", "Rank / Marks")],
+    columns: [t("order", "Seq"), t("photo", "", { type: "image" }), t("name", "Name"), t("class_level", "Class"), t("exam", "Exam"), t("rank_marks", "Rank / Marks")],
   },
   achievers: {
     kind: "achievers", title: "Legacy Achievers", single: "achiever", perm: "manage_achievers",

@@ -704,3 +704,123 @@ async def testing_room_status(user=Depends(get_user)):
     })
 
     return {"checked_at": now(), "all_ok": all(c["ok"] for c in checks), "checks": checks, "counts": counts}
+
+
+# ---------------- Advance AI Math Tutor Bot ----------------
+class MathBotIn(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+
+
+def _safe_eval_expr(expr: str):
+    """Safely evaluate simple arithmetic expressions like '25*4 + 12/3' or '(2+3)^2'."""
+    import ast
+    import operator as op
+    allowed_ops = {
+        ast.Add: op.add,
+        ast.Sub: op.sub,
+        ast.Mult: op.mul,
+        ast.Div: op.truediv,
+        ast.Pow: op.pow,
+        ast.USub: op.neg,
+        ast.Mod: op.mod,
+    }
+    def _eval(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return node.value
+        if isinstance(node, ast.BinOp) and type(node.op) in allowed_ops:
+            left = _eval(node.left)
+            right = _eval(node.right)
+            if isinstance(node.op, ast.Pow) and abs(right) > 20:
+                raise ValueError("Exponent too large")
+            return allowed_ops[type(node.op)](left, right)
+        if isinstance(node, ast.UnaryOp) and type(node.op) in allowed_ops:
+            return allowed_ops[type(node.op)](_eval(node.operand))
+        raise ValueError("Unsupported expression")
+    tree = ast.parse(expr, mode="eval")
+    return _eval(tree.body)
+
+
+def _solve_math_question(q: str) -> str:
+    import math
+    import re as _re
+    raw = (q or "").strip()
+    low = raw.lower()
+
+    # 1. Direct arithmetic expression check
+    expr_candidate = raw.replace("×", "*").replace("÷", "/").replace("^", "**").strip("= ?")
+    if _re.fullmatch(r"[\d\s+\-*/().]+", expr_candidate) and any(c.isdigit() for c in expr_candidate):
+        try:
+            ans = _safe_eval_expr(expr_candidate)
+            if isinstance(ans, float) and ans.is_integer():
+                ans = int(ans)
+            return f"**Step-by-step Calculation:**\n1. Expression: `{raw}`\n2. Evaluating using BODMAS/PEMDAS rules...\n\n**Answer:** `{ans}`"
+        except Exception:
+            pass
+
+    # 2. Quadratic equation helper: ax^2 + bx + c = 0
+    m = _re.search(r"([+-]?\s*\d*\.?\d*)\s*x\^?2\s*([+-]\s*\d*\.?\d*)\s*x\s*([+-]\s*\d*\.?\d*)\s*=\s*0", low.replace(" ", ""))
+    if m:
+        try:
+            a_s, b_s, c_s = m.groups()
+            def _to_f(s):
+                if s in ("", "+"): return 1.0
+                if s == "-": return -1.0
+                return float(s)
+            a, b, c = _to_f(a_s), _to_f(b_s), _to_f(c_s)
+            if a != 0:
+                D = b * b - 4 * a * c
+                out = [
+                    "**Quadratic Equation Solver**",
+                    f"1. Identified coefficients: `a = {a}`, `b = {b}`, `c = {c}`",
+                    f"2. Discriminant: `D = b² - 4ac = ({b})² - 4({a})({c}) = {round(D, 4)}`",
+                ]
+                if D > 0:
+                    r1 = (-b + math.sqrt(D)) / (2 * a)
+                    r2 = (-b - math.sqrt(D)) / (2 * a)
+                    out.append(f"3. Since `D > 0`, two real & distinct roots exist:")
+                    out.append(f"**Roots:** `x₁ = {round(r1, 4)}`, `x₂ = {round(r2, 4)}`")
+                elif D == 0:
+                    r = -b / (2 * a)
+                    out.append("3. Since `D = 0`, roots are real & equal:")
+                    out.append(f"**Root:** `x = {round(r, 4)}`")
+                else:
+                    re_p = -b / (2 * a)
+                    im_p = math.sqrt(-D) / (2 * a)
+                    out.append("3. Since `D < 0`, complex conjugate roots exist:")
+                    out.append(f"**Roots:** `x = {round(re_p, 4)} ± {round(im_p, 4)}i`")
+                return "\n".join(out)
+        except Exception:
+            pass
+
+    # 3. Topic-based formula & guidance knowledge base
+    topics = [
+        (["derivative", "differentiation", "d/dx"], "**Differentiation Quick Guide:**\n• `d/dx (xⁿ) = n·xⁿ⁻¹`\n• `d/dx (sin x) = cos x`, `d/dx (cos x) = -sin x`, `d/dx (tan x) = sec²x`\n• `d/dx (eˣ) = eˣ`, `d/dx (ln x) = 1/x`\n• **Product Rule:** `(uv)' = u'v + uv'`\n• **Quotient Rule:** `(u/v)' = (u'v - uv') / v²`\n• **Chain Rule:** `d/dx f(g(x)) = f'(g(x)) · g'(x)`\n\nSend a specific function and I'll guide you step by step!"),
+        (["integrat", "integral"], "**Integration Quick Guide:**\n• `∫ xⁿ dx = xⁿ⁺¹ / (n+1) + C` (n ≠ -1)\n• `∫ (1/x) dx = ln|x| + C`\n• `∫ eˣ dx = eˣ + C`\n• `∫ sin x dx = -cos x + C`, `∫ cos x dx = sin x + C`\n• **Integration by Parts (ILATE):** `∫ u dv = uv - ∫ v du`\n• **Definite Integral King's Rule:** `∫₀ᵃ f(x) dx = ∫₀ᵃ f(a - x) dx`"),
+        (["trig", "sin", "cos", "tan"], "**Trigonometry Identities:**\n• `sin²θ + cos²θ = 1`\n• `1 + tan²θ = sec²θ`, `1 + cot²θ = cosec²θ`\n• `sin(2θ) = 2 sinθ cosθ`\n• `cos(2θ) = cos²θ - sin²θ = 2cos²θ - 1 = 1 - 2sin²θ`\n• `sin(A±B) = sinA cosB ± cosA sinB`\n• `cos(A±B) = cosA cosB ∓ sinA sinB`"),
+        (["quadratic", "roots", "discriminant"], "**Quadratic Equations (`ax² + bx + c = 0`):**\n• Formula: `x = (-b ± √(b² - 4ac)) / 2a`\n• Sum of roots: `α + β = -b/a`\n• Product of roots: `αβ = c/a`\n• `D > 0`: Real & distinct · `D = 0`: Equal · `D < 0`: Complex\n\nTip: Type your equation like `x^2 - 5x + 6 = 0` and I will solve it directly!"),
+        (["matrix", "determinant"], "**Matrices & Determinants:**\n• 2×2 Determinant: `|a b; c d| = ad - bc`\n• Inverse: `A⁻¹ = adj(A) / |A|` (exists if `|A| ≠ 0`)\n• `(AB)ᵀ = BᵀAᵀ` and `(AB)⁻¹ = B⁻¹A⁻¹`\n• **Cramer's Rule:** `x = Dₓ/D, y = Dᵧ/D, z = D_z/D`"),
+        (["probab", "bayes"], "**Probability Key Formulas:**\n• `P(E) = Favourable / Total outcomes`\n• `P(A ∪ B) = P(A) + P(B) - P(A ∩ B)`\n• Conditional: `P(A|B) = P(A ∩ B) / P(B)`\n• **Bayes' Theorem:** `P(Eᵢ|A) = [P(Eᵢ)·P(A|Eᵢ)] / Σ P(Eⱼ)·P(A|Eⱼ)`"),
+        (["limit", "l'hopital"], "**Limits & Continuity:**\n• `lim (x→0) sin(x)/x = 1`\n• `lim (x→0) (eˣ - 1)/x = 1`\n• `lim (x→0) (1 + x)^(1/x) = e`\n• **L'Hôpital's Rule:** For `0/0` or `∞/∞`, differentiate numerator & denominator separately."),
+        (["ap", "gp", "series", "progression"], "**Sequences & Series:**\n• **AP:** `aₙ = a + (n-1)d`, `Sₙ = n/2 [2a + (n-1)d]`\n• **GP:** `aₙ = arⁿ⁻¹`, `Sₙ = a(rⁿ - 1)/(r - 1)`\n• **Infinite GP (|r|<1):** `S∞ = a / (1 - r)`\n• `Σn = n(n+1)/2`, `Σn² = n(n+1)(2n+1)/6`"),
+        (["circle", "line", "coordinate", "slope", "distance"], "**Coordinate Geometry:**\n• Distance: `√((x₂-x₁)² + (y₂-y₁)²)`\n• Midpoint: `((x₁+x₂)/2, (y₁+y₂)/2)`\n• Slope: `m = (y₂-y₁)/(x₂-x₁)`\n• Circle: `(x-h)² + (y-k)² = r²`"),
+    ]
+    for keys, reply in topics:
+        if any(k in low for k in keys):
+            return reply
+
+    return (
+        f"Great question! Here is a structured way to solve **\"{raw[:120]}\"**:\n\n"
+        "1. **Identify what is given** and write down all known values/equations.\n"
+        "2. **Choose the right concept/formula** (Algebra, Trigonometry, Calculus, Coordinate Geometry, or Probability).\n"
+        "3. **Simplify step by step** and double-check units/signs.\n\n"
+        "💡 *Tip:* Try asking me directly:\n"
+        "• An expression like `25*4 + 12/3`\n"
+        "• A quadratic like `x^2 - 5x + 6 = 0`\n"
+        "• A topic like **derivative formulas**, **integration**, **trigonometry**, **probability**, **matrices**, or **limits**."
+    )
+
+
+@router.post("/ai/math-tutor")
+async def ai_math_tutor(body: MathBotIn, user=Depends(get_user)):
+    reply = _solve_math_question(body.question)
+    return {"reply": reply, "asked_at": now()}

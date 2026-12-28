@@ -67,22 +67,45 @@ export function DeleteButton({ onConfirm, label = "Delete", what = "this item", 
 
 export function FileInput({ value, onChange, accept = "image/*", isPrivate = false, testid }) {
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
   const pick = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
     setBusy(true);
-    try { const d = await uploadFile(f, { isPrivate }); onChange(d.url); toast.success("Uploaded"); } catch (er) { toast.error(errMsg(er)); } finally { setBusy(false); e.target.value = ""; }
+    setProgress(1);
+    try {
+      const d = await uploadFile(f, { isPrivate, onProgress: (pct) => setProgress(pct) });
+      onChange(d.url);
+      toast.success("Uploaded smoothly!");
+    } catch (er) {
+      toast.error(errMsg(er));
+    } finally {
+      setBusy(false);
+      setProgress(0);
+      e.target.value = "";
+    }
   };
-  const isImg = value && !/pdf|mp4|webm/i.test(accept) ;
+  const isImg = value && !/pdf|mp4|webm/i.test(accept);
   return (
-    <div className="flex items-center gap-3">
-      {value && isImg && !isPrivate && <img src={fileUrl(value)} alt="" className="w-14 h-14 object-cover rounded-sm border border-[#dbe3ec]" />}
-      {value && (!isImg || isPrivate) && <span className="text-xs flex items-center gap-1 text-[#64748b]"><FileText size={13} /> attached</span>}
-      <label className={`${btnGhost} cursor-pointer`} data-testid={testid}>
-        {busy ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} {value ? "Replace" : "Upload"}
-        <input type="file" accept={accept} className="hidden" onChange={pick} />
-      </label>
-      {value && <button type="button" className="text-xs text-[#64748b] hover:text-red-300" onClick={() => onChange("")}>Remove</button>}
+    <div className="space-y-2">
+      <div className="flex items-center gap-3 flex-wrap">
+        {value && isImg && !isPrivate && <img src={fileUrl(value)} alt="" className="w-14 h-14 object-cover rounded-sm border border-[#dbe3ec]" />}
+        {value && (!isImg || isPrivate) && <span className="text-xs flex items-center gap-1 text-[#64748b]"><FileText size={13} /> attached</span>}
+        <label className={`${btnGhost} cursor-pointer ${busy ? "opacity-60 pointer-events-none" : ""}`} data-testid={testid}>
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+          {busy ? `Uploading ${progress}%…` : value ? "Replace" : "Upload"}
+          <input type="file" accept={accept} className="hidden" onChange={pick} />
+        </label>
+        {value && <button type="button" className="text-xs text-[#64748b] hover:text-red-500" onClick={() => onChange("")}>Remove</button>}
+      </div>
+      {busy && (
+        <div className="w-full max-w-xs bg-slate-200 rounded-full h-2 overflow-hidden">
+          <div
+            className="bg-[#2563eb] h-2 rounded-full transition-all duration-200"
+            style={{ width: `${Math.max(4, progress)}%` }}
+          />
+        </div>
+      )}
     </div>
   );
 }

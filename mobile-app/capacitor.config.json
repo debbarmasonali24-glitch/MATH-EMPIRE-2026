@@ -3,11 +3,11 @@
   "appName": "Math Empire",
   "webDir": "../frontend/build",
   "server": {
-    "url": "https://math-empire-2026-4.onrender.com/#/student",
+    "url": "https://math-empire-2026-xoma.vercel.app/#/student",
     "cleartext": false,
     "allowNavigation": [
-      "*.onrender.com",
       "*.vercel.app",
+      "*.onrender.com",
       "*.youtube.com",
       "wa.me"
     ]

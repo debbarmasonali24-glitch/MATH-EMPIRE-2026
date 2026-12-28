@@ -102,7 +102,7 @@ export default function AdminQRHub() {
       localStorage.setItem("me_token", data.token);
       await refresh();
       toast.success(`Entered ${data.user.name} (${data.user.role})`);
-      window.location.hash = data.user.role === "student" ? "#/student" : "#/dashboard";
+      window.location.hash = data.user.role === "student" ? "#/student?from=scanner" : "#/admin-scanner-app";
     } catch (er) {
       toast.error(errMsg(er));
     } finally {
@@ -200,9 +200,14 @@ export default function AdminQRHub() {
                             <MessageCircle size={14} />
                           </a>
                         )}
-                        <a href="#/dashboard/messages" className="p-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700" title="In-App Message">
-                          <Send size={14} />
-                        </a>
+                        <button
+                          type="button"
+                          onClick={() => { setSelected(u); setScannedId(`ME-QR:${u.student_id || u.id}`); setTab("scanner"); }}
+                          className="p-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700"
+                          title="Open in Scanner"
+                        >
+                          <QrCode size={14} />
+                        </button>
                       </div>
                     </div>
                   );

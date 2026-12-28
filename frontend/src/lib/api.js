@@ -47,7 +47,7 @@ export function errMsg(e) {
 export const fileUrl = (u) => {
   if (!u) return "";
   if (u.startsWith("/api/")) return `${BACKEND}${u}`;
-  if (u.startsWith("/brand/")) return `.${u}`;
+  if (u.startsWith("/brand/") || u.startsWith("/toppers/")) return `.${u}`;
   return u;
 };
 export const privateUrl = (u) => (!u ? "" : u.startsWith("/api/") ? `${BACKEND}${u}?auth=${getToken()}` : u);
@@ -58,11 +58,19 @@ export function ytId(url = "") {
 }
 export const ytThumb = (url) => (ytId(url) ? `https://img.youtube.com/vi/${ytId(url)}/hqdefault.jpg` : "");
 
-export async function uploadFile(file, { isPrivate = false, publicApplicant = false } = {}) {
+export async function uploadFile(file, { isPrivate = false, publicApplicant = false, onProgress } = {}) {
   const fd = new FormData();
   fd.append("file", file);
   const path = publicApplicant ? "/public/upload" : `/files/upload?private=${isPrivate}`;
-  const { data } = await api.post(path, fd);
+  const { data } = await api.post(path, fd, {
+    timeout: 300000,
+    onUploadProgress: (evt) => {
+      if (onProgress && evt.total) {
+        onProgress(Math.min(99, Math.round((evt.loaded * 100) / evt.total)));
+      }
+    },
+  });
+  if (onProgress) onProgress(100);
   return data;
 }
 

@@ -85,37 +85,20 @@ export default function OfficialAppPage() {
           </div>
         </div>
 
-        {/* Dedicated Staff APKs */}
-        <div className="grid sm:grid-cols-2 gap-5">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-blue-700">Advanced Admin Only</p>
-            <h3 className="font-display text-xl font-bold text-[#0f172a]">Admin QR &amp; Fingerprint Scanner APK</h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Dedicated mobile scanner for Super Admin with Student/Staff QR directory, Call/WhatsApp/Message actions, Notifications, and biometric verification.
+        {/* Google Play Coming Soon */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <span className="inline-block text-[10px] font-bold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+              Coming Soon
+            </span>
+            <h3 className="font-display text-xl font-bold text-[#0f172a]">Google Play Store</h3>
+            <p className="text-xs text-slate-600">
+              The official Math Empire Student App is being prepared for Google Play Store. Until then, download the direct Android APK above.
             </p>
-            <a
-              href="https://github.com/debbarmasonali24-glitch/MATH-EMPIRE-2026/releases/latest/download/MathEmpire-Admin-Scanner.apk"
-              download="MathEmpire-Admin-Scanner.apk"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
-            >
-              <Download size={15} /> Download Admin Scanner APK
-            </a>
           </div>
-
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#0f766e]">Teachers &amp; Staff</p>
-            <h3 className="font-display text-xl font-bold text-[#0f172a]">Paper &amp; Notes Scanner APK</h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Click photos of question papers or notes directly from your camera, select course and date/time, and publish straight to students.
-            </p>
-            <a
-              href="https://github.com/debbarmasonali24-glitch/MATH-EMPIRE-2026/releases/latest/download/MathEmpire-Paper-Scanner.apk"
-              download="MathEmpire-Paper-Scanner.apk"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0f766e] hover:bg-[#0d655e] text-white text-xs font-semibold"
-            >
-              <Download size={15} /> Download Paper Scanner APK
-            </a>
-          </div>
+          <span className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-slate-100 border border-slate-300 text-slate-500 text-xs font-semibold cursor-not-allowed">
+            <Smartphone size={16} /> Google Play · Coming Soon
+          </span>
         </div>
       </div>
     </div>

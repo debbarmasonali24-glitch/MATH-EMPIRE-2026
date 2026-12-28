@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { User, Video, FileText, FolderOpen, ClipboardList, Trophy, MessageSquare, Bell, KeyRound, LogOut, Play, ShieldAlert, Send, Menu, ScanFace, Smartphone, Medal, CheckCircle2, Camera, QrCode, Calendar } from "lucide-react";
+import { User, Video, FileText, FolderOpen, ClipboardList, Trophy, MessageSquare, Bell, KeyRound, LogOut, Play, ShieldAlert, Send, Menu, ScanFace, Smartphone, Medal, CheckCircle2, Camera, QrCode, Calendar, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, fmtDate, privateUrl, ytThumb, ytId, fileUrl } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -12,10 +12,12 @@ import { RankCard } from "../../components/site/ScorecardSection";
 import AppDownloadSection from "../../components/site/AppDownloadSection";
 import StudentFeesTab from "./StudentFeesTab";
 import StudentTimetableTab from "./StudentTimetableTab";
+import MathAiBot from "./MathAiBot";
 import "./StudentPanelClassic.css";
 
 const TABS = [
   ["profile", "My Profile", User],
+  ["ai-bot", "AI Math Tutor", Sparkles],
   ["timetable", "Timetable", Calendar],
   ["fees", "Fees & QR Pay", QrCode],
   ["scorecards", "Scorecards (Top 3)", Medal],
@@ -834,6 +836,33 @@ function FaceUnlockTab() {
   );
 }
 
+function LiveNotificationWatcher() {
+  useEffect(() => {
+    const seenKey = "me_seen_notif_ids";
+    let timer;
+    const poll = async () => {
+      try {
+        const { data } = await api.get("/notifications?unread=true");
+        const items = data?.items || [];
+        let seen = [];
+        try { seen = JSON.parse(sessionStorage.getItem(seenKey) || "[]"); } catch {}
+        const fresh = items.filter((n) => !seen.includes(n.id));
+        if (fresh.length > 0) {
+          const top = fresh[0];
+          const label = top.title || "New Math Empire Update";
+          toast.info(`${label}${top.body ? ` — ${top.body.slice(0, 90)}` : ""}`, { duration: 7000 });
+          const nextSeen = [...new Set([...seen, ...fresh.map((f) => f.id)])].slice(-100);
+          try { sessionStorage.setItem(seenKey, JSON.stringify(nextSeen)); } catch {}
+        }
+      } catch {}
+    };
+    poll();
+    timer = setInterval(poll, 45000);
+    return () => clearInterval(timer);
+  }, []);
+  return null;
+}
+
 export default function StudentPanel() {
   const { user, logout } = useAuth();
   const approval = (user.approval_status || "APPROVED").toUpperCase();
@@ -886,7 +915,7 @@ export default function StudentPanel() {
   };
   const visibleTabs = isApproved
     ? TABS
-    : TABS.filter(([k]) => ["profile", "timetable", "fees", "face", "app", "password", "notifications"].includes(k));
+    : TABS.filter(([k]) => ["profile", "ai-bot", "timetable", "fees", "face", "app", "password", "notifications"].includes(k));
   const lockedView = (
     <Panel className="p-8 text-center space-y-3" data-testid="student-restricted-notice">
       <ShieldAlert size={42} className="mx-auto text-amber-400" />
@@ -902,6 +931,7 @@ export default function StudentPanel() {
   );
   const views = {
     profile: <Profile />,
+    "ai-bot": <MathAiBot />,
     timetable: <StudentTimetableTab />,
     fees: <StudentFeesTab />,
     scorecards: isApproved ? <ScorecardsTab /> : lockedView,
@@ -945,6 +975,7 @@ export default function StudentPanel() {
         {views[tab] || views.profile}
       </main>
       <WarningPopup />
+      <LiveNotificationWatcher />
       {showFacePrompt && (
         <div className="fixed inset-0 z-[1000] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-white text-[#0f172a] border border-slate-200 rounded-2xl p-6 shadow-2xl space-y-4">
